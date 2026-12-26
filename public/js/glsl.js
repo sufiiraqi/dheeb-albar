@@ -118,4 +118,6 @@ export const CABIN = /* glsl */`uniform float uCab; uniform mat4 uCabI; uniform 
 float cabSun(vec3 p,vec3 l){ float s=0.; for(int i=0;i<6;i++){ float dn=dot(l,uCn[i]); vec3 c=uCw[i]-p; float t=dot(c,uCn[i])/(abs(dn)<1e-5?1e-5:dn); if(t<=0.) continue; vec3 q=l*t-c; vec2 u=abs(vec2(dot(q,uCa[i]),dot(q,uCb[i]))); float e=.012+t*.030; vec2 k=smoothstep(vec2(1.-e,1.-e*1.8),vec2(1.+e*.3,1.+e*.5),u); s=max(s,(1.-k.x)*(1.-k.y)); } return s; }
 vec3 cabSky(vec3 p,vec3 N){ vec3 c=vec3(0.); for(int i=0;i<6;i++){ vec3 d=uCw[i]-p; float r2=dot(d,d); d*=inversesqrt(r2); c+=uCs[i]*(abs(dot(uCn[i],d))*max(dot(N,d)*.82+.18,0.)/(r2+.32)); } return c+(uAmU*.5+uAmH*.5)*.085+uSunC*max(uSun.y,0.)*.012*vec3(1.,.86,.70); }
 `;
+// a packed file: text on the way, bytes when it gets here
+export const packed = async url => { const r = await fetch(url); if (!r.ok) throw new Error(url); const b = Uint8Array.from(atob((await r.json()).z), c => c.charCodeAt(0)); return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(); };
 export const cabinUni = () => { const v = (...a) => ({ value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3(...a)) }); return { uCab: { value: 0 }, uCabI: { value: new THREE.Matrix4() }, uCabR: { value: new THREE.Matrix3() }, uCw: v(), uCa: v(1, 0, 0), uCb: v(0, 1, 0), uCn: v(0, 0, 1), uCs: v() }; };
