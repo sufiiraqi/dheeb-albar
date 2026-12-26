@@ -1,7 +1,7 @@
 // Dust: puffs from a baked 3-D smoke simulation, lit from six sides, shaded by their own cloud, carried by the wind.
 import * as THREE from './three.module.min.js';
 import { U, COMMON, mat } from './glsl.js';
-const MAX = 2000;
+const MAX = 2600;
 export class Wind {
   constructor(noise) { this.n = noise; this.t = 40; this.a = .6; this.u = 4; this.x = 0; this.z = 0; this.ox = 0; this.oz = 0; this.base = 1; this.g = 0; this.wait = 7; this.len = 0; this.gt = 0; this.sx = 0; this.sy = 0; this.sw = 0; this.ax = null; this.az = 0; this.dir = [0, 1]; }
   update(dt) {
@@ -50,7 +50,7 @@ void main(){ float f=floor(vFr),k=vFr-f; vec2 u0=cellUv(vU,f,vV),u1=cellUv(vU,mi
   vec3 L2=vL*vL; float six=L2.x*(vL.x>0.?a.r:b.r)+L2.y*(vL.y>0.?a.g:b.g)+L2.z*(vL.z>0.?.92:b.b);
   float ph=max(dot(-V,uSun),0.); float hg=.98+1.5*pow(ph,5.);
   float sh=1.; if(vK<1.5){ sh=dustLight(wp); vec4 q=uShM*vec4(wp,1.); vec2 e=abs(q.xy-.5); if(vNr<.5) sh*=vSf; else if(max(e.x,e.y)<.48&&q.z<1.){ float g=0.; for(int i=0;i<3;i++){ float t=(float(i)+.6)/3.,o=t*7.+vTint*7.; g+=texture(tShadow,vec3(vec2(q.x,q.y*.5+.5)+vec2(cos(o),sin(o))*sqrt(t)*.0085,q.z-.001)); } sh*=g/3.; } else sh*=vSf; }
-  vec3 alb=vTint<1.5?mix(vec3(.640,.480,.345),vec3(.740,.585,.440),vTint):vTint<4.?vec3(.70,.70,.71):vec3(.050,.046,.044);
+  vec3 alb=vTint<1.5?mix(vec3(.640,.480,.345),vec3(.740,.585,.440),vTint):vTint<4.?vec3(.70,.70,.71):vTint<5.5?vec3(.050,.046,.044):vec3(.26,.010,.007);
   vec3 amb=mix(mix(uAmD,uAmH,.5),uAmU*1.14,clamp((a.g*.8+.2)*smoothstep(-.3,2.4,vW.y-uFoc.y+vK*2.),0.,1.));
   vec3 c=alb*(uSunC*vSun*sh*six*hg*.92+amb*(.40+.60*mix(1.,sh,.65))*1.38);
   if(uHL.w>.01){ vec3 bd=normalize(vW-uHL.xyz); c+=alb*(beam(wp)*(.55+1.6*pow(max(dot(-V,bd),0.),4.))+vec3(.85,.035,.018)*uTL.w*smoothstep(.8,-.6,dot(vW-uTL.xyz,uHLd))/(1.+dot(vW-uTL.xyz,vW-uTL.xyz)*1.5)*.32); }
@@ -65,7 +65,7 @@ void main(){ float f=floor(vFr),k=vFr-f; vec2 u0=cellUv(vU,f,vV),u1=cellUv(vU,mi
     const C = 1100; this.cN = C; this.ci = 0; this.c = { p: new Float32Array(C * 4), v: new Float32Array(C * 4) }; const cg = new THREE.InstancedBufferGeometry(); cg.setAttribute('position', g.attributes.position); cg.setIndex(g.index); this.cb = new THREE.InstancedBufferAttribute(this.c.p, 4); this.cb.setUsage(THREE.DynamicDrawUsage); this.cv = new THREE.InstancedBufferAttribute(this.c.v, 4); this.cv.setUsage(THREE.DynamicDrawUsage); cg.setAttribute('iP', this.cb); cg.setAttribute('iV', this.cv); cg.instanceCount = C;
     this.clods = new THREE.Mesh(cg, mat({ vertexShader: `uniform float uTime; attribute vec4 iP,iV; varying vec2 vU; varying vec3 vW; varying float vZ,vR,vT; void main(){ vT=floor(iV.w*.5); vec4 v=viewMatrix*vec4(iP.xyz,1.); vec3 vv=mat3(viewMatrix)*iV.xyz; float nr=smoothstep(1.2,3.,-v.z); vec2 q=position.xy; vec2 d=vv.xy; float l=length(d); d=l>.1?d/l:vec2(1.,0.); float st=vT>1.5&&vT<2.5?1.+l*.9:vT>.5?1.:1.+min(l*.16,2.2); if(vT>2.5){ float a=iV.w*31.+min(l,1.)*uTime*(5.+fract(iV.w)*9.); d=vec2(cos(a),sin(a)); q.x*=.55+.6*fract(iV.w*3.7); q.y*=mix(.35,abs(sin(a*1.7+1.))*.9+.12,min(l,1.)); } vU=position.xy; vR=fract(iV.w*7.3); v.xy+=(d*q.x*st+vec2(-d.y,d.x)*q.y)*iP.w*nr; vW=iP.xyz; vZ=-v.z; gl_Position=projectionMatrix*v; if(iP.w<=0.) gl_Position=vec4(9.); }`,
       fragmentShader: COMMON + `varying vec2 vU; varying vec3 vW; varying float vZ,vR,vT; void main(){ float r=length(vU);
- if(vT>2.5){ if(abs(vU.x+vU.y*(vR-.5)*1.4)>.92-abs(vU.y)*vR*.6) discard; vec3 al=vT>4.5?vec3(.62,.40,.13):vT<3.5?mix(vec3(.66,.65,.63),vec3(.20,.015,.012),step(.82,vR)):vec3(.030); float sh=sunBase(vW.xz)*dustLight(vW); vec3 c=al*(uSunC*sh*(.25+.5*vR)+ambient(vec3(0.,1.,0.))+lamp(vW,normalize(uCam-vW))); gl_FragColor=vec4(air(c,vW),vZ); return; }
+ if(vT>2.5){ if(abs(vU.x+vU.y*(vR-.5)*1.4)>.92-abs(vU.y)*vR*.6) discard; vec3 al=vT>5.5?mix(vec3(.17,.004,.003),vec3(.30,.012,.008),vR):vT>4.5?vec3(.62,.40,.13):vT<3.5?mix(vec3(.66,.65,.63),vec3(.20,.015,.012),step(.82,vR)):vec3(.030); float sh=sunBase(vW.xz)*dustLight(vW); vec3 c=al*(uSunC*sh*(.25+.5*vR)+ambient(vec3(0.,1.,0.))+lamp(vW,normalize(uCam-vW))); gl_FragColor=vec4(air(c,vW),vZ); return; }
  if(vT>1.5){ gl_FragColor=vec4(vec3(7.,2.6,.6)*(1.-r*.6),vZ); if(r>1.) discard; return; }
  if(vT>.5){ vec3 V=normalize(uCam-vW); float a=vR*40.+uTime*9.; vec3 N=normalize(vec3(sin(a),cos(a*.7+vR*9.),sin(a*1.3+2.))); if(dot(N,V)<0.) N=-N; vec3 R=reflect(-V,N); vec3 c=envL(R,1.)*.55+vec3(.05,.07,.065)+uSunC*pow(max(dot(R,uSun),0.),60.)*5.*dustLight(vW); gl_FragColor=vec4(air(c,vW),vZ); return; }
  if(r>.95-.25*sin(atan(vU.y,vU.x)*3.+vR*9.)*.5) discard; vec3 N=normalize(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0])*vU.x+vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1])*vU.y+vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])*sqrt(max(1.-r*r,.04))); vec3 al=mix(mix(vec3(.32,.225,.15),vec3(.52,.385,.27),vR),vec3(.60,.435,.275),smoothstep(.45,.85,textureLod(tMask,wuv(vW.xz),0.).b)*.8); float sh=sunBase(vW.xz)*dustLight(vW); vec3 c=al*(uSunC*sh*(max(dot(N,uSun),0.)*.85+.06)+ambient(N)*(.95-.35*r)+lamp(vW,normalize(uCam-vW)))*(1.-.45*uWet); gl_FragColor=vec4(air(c,vW),vZ); }` })); this.clods.frustumCulled = false;
@@ -110,7 +110,7 @@ void main(){ float f=floor(vFr),k=vFr-f; vec2 u0=cellUv(vU,f,vV),u1=cellUv(vU,mi
   }
   update(tr, cam, dt) {
     const d = this.d, w = this.wind, W = this.w, t = w.t, M = tr.M, lx = M[0], lz = M[6], fx = M[2], fz = M[8]; const D = this.devil; let far = 0;
-    this.wheels(tr, dt); this.air(cam, tr, dt); const lx1 = M[1], lz1 = M[7], ly = M[3], fy = M[5], uy = M[4], P = tr.p; let near = 0; const all = [{ tr, bx: this.bx }, ...(this.more || [])].map(q => { const N = q.tr.M; return { tr: q.tr, bx: q.bx, P: q.tr.p, sp: Math.hypot(q.tr.v[0], q.tr.v[2]), lx: N[0], ly: N[3], lz: N[6], lx1: N[1], uy: N[4], lz1: N[7], fx: N[2], fy: N[5], fz: N[8], own: q.tr === tr }; });
+    if (!this.guest) this.wheels(tr, dt); this.air(cam, tr, dt); const lx1 = M[1], lz1 = M[7], ly = M[3], fy = M[5], uy = M[4], P = tr.p; let near = 0; const all = [{ tr, bx: this.bx }, ...(this.more || [])].map(q => { const N = q.tr.M; return { tr: q.tr, bx: q.bx, P: q.tr.p, sp: Math.hypot(q.tr.v[0], q.tr.v[2]), lx: N[0], ly: N[3], lz: N[6], lx1: N[1], uy: N[4], lz1: N[7], fx: N[2], fy: N[5], fz: N[8], own: q.tr === tr }; });
     for (let i = 0; i < this.n; i++) {
       d.age[i] += dt; if (d.age[i] >= d.life[i]) { const l = --this.n; if (i !== l) { for (const k in d) d[k][i] = d[k][l]; } i--; continue; }
       const a = d.age[i], K = d.k[i], x = d.x[i], y = d.y[i], z = d.z[i]; if (K === 2) { far++; d.x[i] += w.x * .9 * dt; d.z[i] += w.z * .9 * dt; if ((i + (t * 4 | 0)) % 16 === 0) { d.g[i] = Math.sign(d.g[i]); const s = d.s1[i]; d.y[i] += (W.macro(d.x[i], d.z[i]) + s * .16 - d.y[i]) * .2; } continue; }

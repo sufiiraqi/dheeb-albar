@@ -1,5 +1,5 @@
 // Steering three ways: a wheel to turn, two arrows, or tilting the phone. Plus pedals, keyboard and gamepad.
-const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); const LOCK = 450;
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.min(b, Math.max(a, x)); export const LOCK = 450;
 // Fires the moment a finger lands, even while other fingers hold the wheel and the pedals (a normal click waits, and is lost then).
 export const tap = snd => (id, fn) => { const b = typeof id === 'string' ? $(id) : id; let t = -1e9; b.addEventListener('pointerdown', e => { if (e.button > 0) return; e.preventDefault(); e.stopPropagation(); const n = performance.now(); if (n - t < 140) return; t = n; b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 170); const c = snd?.()?.c; if (c && c.state === 'suspended') c.resume(); fn(); }); b.addEventListener('click', e => { if (e.detail === 0 && performance.now() - t > 400) fn(); }); b.addEventListener('contextmenu', e => e.preventDefault()); };
 export class Controls {

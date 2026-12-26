@@ -18,7 +18,7 @@ export class Damage {
     this.o = [0, 0, 0, 0]; this.ev = []; this.any = false; this.dirty = false; this.loose = []; this.shake = 0; this.glass = [0, 0, 0, 0, 0, 0]; this.parts = {}; this.reset(true);
   }
   reset(first) {
-    this.F.fill(0); this.H.fill(0); this.tex.needsUpdate = true; this.any = false; this.ev.length = 0; this.front = 0; this.total = 0; this.steam = 0; this.model.uni.uDmg.value = 0; this.model.uni.uBk.value = 0; this.model.uni.uDead.value = 0;
+    this.F.fill(0); this.H.fill(0); this.tex.needsUpdate = true; this.any = false; this.ev.length = 0; this.front = 0; this.total = 0; this.steam = 0; this.model.uni.uDmg.value = 0; this.model.uni.uBk.value = 0; this.model.uni.uDead.value = 0; this.model.uni.uBurn.value = 0; this.burnt = 0; { const c = this.tr.car; if (c) { c.wreck = c.lit = false; c.hull = 100; } }
     for (let i = 0; i < 6; i++) { this.glass[i] = 0; this.model.uni.uGl.value[i] = 0; }
     this.model.uni.uOff.value.fill(0); this.heat = 0; for (const n of ['hood', 'gate', 'fbump', 'rbump', 'mirL', 'mirR', 'snork', 'bar', ...PANELS]) { const m = this.model.parts[n]; if (!m) { this.parts[n] = { off: true, none: true, e: 0 }; continue; } if (PANELS.includes(n)) m.visible = false; if (!first && this.parts[n].off) { this.scene.remove(m); this.model.root.add(m); } m.matrix.identity(); m.matrixWorldNeedsUpdate = true; this.parts[n] = { m, off: false, open: false, th: 0, om: 0, e: 0, t: 0, side: 1 }; }
     for (const b of this.loose) if (b.wheel || b.own) this.scene.remove(b.m); this.loose.length = 0; for (let i = 0; i < 4; i++) { const c = this.model.corner(i); for (const o of [...c.hub, ...c.arm]) o.visible = true; } this.model.sus.axle.visible = this.model.sus.diff.visible = true; for (let i = 0; i < 4; i++) { const w = this.tr.wh[i]; Object.assign(w, { hp: 1, lost: false, flat: false, toe: 0, cam: 0, ox: 0, oz: 0 }); const u = this.model.wheels[i].userData; u.rubber.visible = u.rim.visible = u.disc.visible = true; } this.tr.eng = 1; this.tr.temp = Math.min(this.tr.temp || 80, 88); this.tr.hot = 1;
@@ -103,7 +103,14 @@ export class Damage {
     { const g = tr.drive || 0, up = g - (this.pg ?? g); this.pg = (this.pg ?? g) + (g - (this.pg ?? g)) * Math.min(1, dt * 3); if (tr.eng > 0 && up > .25 && tr.rpm < 2600 && R() < dt * 34) { const p = tr.pt(-.42, .42, this.rz + .23), b = tr.dir(0, .1, -1); this.dust.spawn(p[0], p[1], p[2], tr.v[0] * .9 + b[0] * 2, .35, tr.v[2] * .9 + b[2] * 2, .7 + R() * .7, .07, .5 + R() * .4, .16 * up, 1, 0, 5); } }
     // ---- steam from the radiator, dark smoke once the engine is finished
     if (this.steam > 0 && (this.st = (this.st || 0) + dt * (8 + 12 * this.steam)) > 1) { this.st -= 1; const p = tr.pt((R() - .5) * .8, 1.0, this.fz - .4 + (R() - .5) * .4), up = tr.dir(0, 1, 0), k = tr.eng <= 0 && R() < .6; this.dust.spawn(p[0], p[1], p[2], tr.v[0] * .8 + up[0], 1.0 + R() * .9, tr.v[2] * .8 + up[2], 2.2 + R() * 2.4, .22, 1.5 + R() * 1.3, (k ? .78 : .50) * this.steam, 1, 0, k ? 5 : 3); }
+    if (this.burnt) { tr.eng = 0; this.steam = 0; u.uDead.value = 1; this.burnt = Math.min(1, this.burnt + dt * 1.6); this.hotT = Math.max(0, (this.hotT || 0) - dt); u.uBurn.value = this.burnt + cl(this.hotT / 14, 0, .95); }
     this.debris(dt);
+  }
+  // the tank goes: every pane out, lids and doors off their hinges, a wheel or two gone. look: only the soot, when another phone sends the rest
+  blow(look) {
+    this.burnt = Math.max(this.burnt, .02); this.hotT = 22; if (look) return; const p = this.WIN; for (let i = 0; i < 6; i++) this.setGlass(i, 2, p[i].c); for (const [n, k, o] of [['hood', 3.2, 1], ['gate', 1.8, .7], ['fbump', 1.4, .6], ['rbump', 1.4, .7], ['mirL', 2, .8], ['mirR', 2, .8], ['snork', 2, .8], ['bar', 1.6, .4]]) if (R() < o) { this.detach(n, k); const b = this.loose[this.loose.length - 1]; if (b && !this.parts[n].none) b.v[1] += k * 1.3; }
+    for (let i = 0; i < 4; i++) if (R() < .75) this.panel(i, 1.8); const f = R() * 4 | 0; for (let i = 0; i < 4; i++) { if (i === f || R() < .3) this.loseWheel(i); else this.burst(i); }
+    for (const [x, z] of [[.4, 1.6], [-.4, 1.5], [.0, -.2], [.45, -.7], [-.5, -.5], [.0, -1.9]]) this.dent(x, this.sp ? this.sp.belt : 1.2, z, x, this.sp ? this.sp.belt : 1.2, z, (R() - .5) * .4, R() < .35 ? .9 : -.9, 0, .10 + R() * .12, 0, .5 + R() * .3); this.front = Math.max(this.front, .5);
   }
   pivot(s, x, y, z, ax, a) { if (s.off) return; const m = s.m.matrix; ax === 'x' ? m.makeRotationX(a) : m.makeRotationZ(a); const e = m.elements; e[12] = x - (e[0] * x + e[4] * y + e[8] * z); e[13] = y - (e[1] * x + e[5] * y + e[9] * z); e[14] = z - (e[2] * x + e[6] * y + e[10] * z); s.m.matrixWorldNeedsUpdate = true; }
   debris(dt) {

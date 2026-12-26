@@ -164,7 +164,7 @@ void main(){
   vec3 N=Nm; N.xz-=dg*N.y+rg; float press=smoothstep(.0,-.02,th); nd*=1.-press*.80*step(.05,fresh);
   N=normalize(vec3(N.x+nd.x*.92,N.y,N.z+nd.y*.92)+Nr*rk); N=normalize(vec3(N.x-tg.x*1.15,N.y,N.z-tg.y*1.15));
   // disturbed soil: darker, damp-looking below the crust, loose and pale on the ridges
-  alb=mix(alb,alb*vec3(.70,.66,.62)+vec3(.02,.013,.008),fresh*mix(.42,.85,press)*(1.-.62*sm)); alb=mix(alb,vec3(.50,.365,.255),smoothstep(.004,.03,th)*.55);
+  float burn=clamp(fresh-1.,0.,1.); fresh=min(fresh,1.); alb=mix(alb,alb*vec3(.70,.66,.62)+vec3(.02,.013,.008),fresh*mix(.42,.85,press)*(1.-.62*sm)); alb=mix(alb,vec3(.50,.365,.255),smoothstep(.004,.03,th)*.55); alb*=mix(vec3(1.),vec3(.16,.15,.145),smoothstep(0.,.75,burn));
   // seen from afar the shaded walls and the turned-up soil melt into two darker lines
   alb*=1.-trail*mix(.44,.26,sm)*(1.-rk);
   float cav=1.-smoothstep(.0,-.12,th)*.34;

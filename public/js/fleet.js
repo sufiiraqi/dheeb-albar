@@ -13,7 +13,7 @@ export function coarse(g, cell) {
 export class Fleet {
   constructor(o) { Object.assign(this, o); this.list = []; this.cur = null; this.sp = new THREE.Sphere(); this.fr = new THREE.Frustum(); this.pm = new THREE.Matrix4(); }
   add(id, spec, model, tr = new Truck(this.world, spec)) {
-    const dmg = new Damage(model, tr, this.dust, this.sound, this.scene, this.world), c = { id, spec, model, tr, dmg, name: spec?.ar || 'ذيب', dirt: .05, awake: 3, vis: true, home: null, ps: tr.wh.map(() => ({})), len: spec ? (spec.front - spec.rear) / 2 : 2.65 };
+    const dmg = new Damage(model, tr, this.dust, this.sound, this.scene, this.world), c = { id, spec, model, tr, dmg, name: spec?.ar || 'ذيب', dirt: .05, hull: 100, own: 0, awake: 3, vis: true, home: null, ps: tr.wh.map(() => ({})), len: spec ? (spec.front - spec.rear) / 2 : 2.65 };
     tr.dmg = dmg; tr.car = c; model.root.matrixAutoUpdate = false; model.root.traverse(q => { q.frustumCulled = false; }); model.onMesh = this.addSwap; this.addSwap(model.root); this.scene.add(model.root); this.list.push(c); this.sound?.voice?.(id); if (!this.cur) this.cur = c; return c;
   }
   // brought in while the game is already running, a piece at a time

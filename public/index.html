@@ -51,7 +51,7 @@ body.play #title *{pointer-events:none}
 <section id="title">
   <h1>ذيب البر</h1>
   <p class="t">سوق بالبر، وانزل وقت ما تريد. بالبنايات المهجورة أكو سيارات، ودوّر على الضب والطيور.</p>
-  <p class="k">الأسهم للسياقة والمشي، E للنزول والصعود، الماوس للتصويب والرمي، 1 و2 و3 للأسلحة، R للتعبئة.</p>
+  <p class="k">الأسهم للسياقة والمشي، E للنزول والصعود، الماوس للتصويب والرمي، 1 إلى 5 للأسلحة، R للتعبئة، Space للقفز، V للمنظور.</p>
   <div id="srvs"></div>
   <div id="enter"><button id="on">أونلاين</button><button id="go">أوفلاين</button></div>
   <div id="lob" hidden>
@@ -114,6 +114,9 @@ body.cine.play #dash,body.cine.play #nav,body.cine.play #tools{opacity:.42}
   <button id="rst" aria-label="عدّل وصلّح السيارة"><svg viewBox="0 0 24 24"><path d="M14.500 6.200a4.300 4.300 0 0 0-5.700 5.400L3 17.400 6.600 21l5.800-5.800a4.300 4.300 0 0 0 5.400-5.700l-2.700 2.700-2.700-.7-.7-2.700z"/></svg></button>
   <button id="gear" aria-label="الإعدادات"><svg viewBox="0 0 24 24"><path d="M10.1 5.1 10.4 2.4 13.6 2.4 13.9 5.1 15.5 5.7 17.6 4.1 19.9 6.4 18.3 8.5 18.9 10.1 21.6 10.4 21.6 13.6 18.9 13.9 18.3 15.5 19.9 17.6 17.6 19.9 15.5 18.3 13.9 18.9 13.6 21.6 10.4 21.6 10.1 18.9 8.5 18.3 6.4 19.9 4.1 17.6 5.7 15.5 5.1 13.9 2.4 13.6 2.4 10.4 5.1 10.1 5.7 8.5 4.1 6.4 6.4 4.1 8.5 5.7z"/><circle cx="12" cy="12" r="3.100"/></svg></button>
 </div>
+<div id="red" aria-hidden="true"></div>
+<div id="hp" class="hud" aria-label="الصحة"><i id="hpB"></i></div>
+<div id="die" role="status"><b>متت</b><span id="dieW"></span></div>
 <div id="toast" class="hud" role="status"></div>
 <button id="recOn" class="hud" aria-label="أوقف التسجيل"><i></i><span id="recT">0:00</span></button>
 
@@ -158,13 +161,13 @@ body.touch.play.cine .pad{opacity:.34}
 /* on foot: a stick under one thumb, trigger and sights under the other */
 .ft{position:fixed;display:none;direction:ltr;touch-action:none}
 body.play.foot .ft{display:block}
-body.foot #dash,body.foot .pad,body.foot #cam{display:none!important}
+body.foot #dash,body.foot .pad,body.ride .pad{display:none!important}
 #stick{left:0;bottom:0;width:48vw;height:min(52vh,430px)}
 #ring{position:absolute;left:calc(max(24px,env(safe-area-inset-left)) + 58px);top:calc(100% - max(28px,env(safe-area-inset-bottom) + 16px) - 58px);width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:rgba(33,23,17,.30);box-shadow:inset 0 0 0 2px rgba(243,233,221,.42);display:grid;place-items:center;transition:background .2s}
 #ring.run{background:rgba(179,38,30,.34);box-shadow:inset 0 0 0 2px rgba(255,214,190,.8)}
 #nub{width:52px;height:52px;border-radius:50%;background:rgba(243,233,221,.72);box-shadow:0 2px 9px #0006}
 body:not(.touch) #stick,body:not(.touch) #fire,body:not(.touch) #aim{display:none!important}
-#fire,#aim,#rel{border-radius:50%;background:var(--glass);box-shadow:inset 0 0 0 2px rgba(243,233,221,.55);place-items:center}
+#fire,#aim,#rel,#jmp,#crh{border-radius:50%;background:var(--glass);box-shadow:inset 0 0 0 2px rgba(243,233,221,.55);place-items:center}
 body.play.foot #fire,body.play.foot #aim,body.play.foot #rel{display:grid}
 #fire{right:max(18px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 24px);width:92px;height:92px;background:rgba(120,30,22,.55)}
 #fire.on{background:var(--red);transform:scale(.95)}
@@ -172,15 +175,21 @@ body.play.foot #fire,body.play.foot #aim,body.play.foot #rel{display:grid}
 #aim.on{background:rgba(243,233,221,.80)}#aim.on svg{stroke:var(--umber)}
 #rel{right:calc(max(18px,env(safe-area-inset-right)) + 96px);bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 82px);width:50px;height:50px}
 #rel.low{background:var(--red)}#rel.hit{background:var(--red)}
+#jmp,#crh{right:max(20px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 126px);width:52px;height:52px}#crh{right:calc(max(20px,env(safe-area-inset-right)) + 62px);bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 138px)}
+body.play.foot #jmp,body.play.foot #crh{display:grid}#jmp svg,#crh svg{width:27px;height:27px}#jmp.hit{background:var(--red)}#crh.on{background:rgba(243,233,221,.80)}#crh.on svg{stroke:var(--umber)}
+#red{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 50%,rgba(110,8,4,0) 42%,rgba(110,8,4,.55) 82%,rgba(70,3,2,.86))}
+#hp{left:50%;transform:translateX(-50%);top:max(10px,env(safe-area-inset-top));width:128px;height:7px;border-radius:4px;background:rgba(24,15,10,.55);overflow:hidden;direction:ltr}#hpB{display:block;height:100%;border-radius:4px;background:var(--bone);transform-origin:0 50%}body:not(.foot) #hp:not(.hurt){display:none}@media (orientation:portrait){#hp{left:auto;transform:none;right:calc(max(14px,env(safe-area-inset-right)) + 106px);width:104px}}#hp.low #hpB{background:#ff5a3c}
+#die{position:fixed;left:0;right:0;top:26%;display:none;text-align:center;pointer-events:none;text-shadow:0 2px 16px #000b}#die b{display:block;font:700 clamp(46px,13vw,80px)/1.1 Kufi,Changa,sans-serif;color:#fff}#die span{font-size:20px;color:#f0dccb}body.dead #die{display:block}
+body.dead .ft:not(#bag),body.dead #act{display:none!important}
 .ft svg{fill:none;stroke:var(--bone);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#fire svg{width:44px;height:44px}#aim svg{width:34px;height:34px}#rel svg{width:26px;height:26px}
-#arms{right:max(14px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 142px)}
-body.play.foot #arms{display:flex;gap:7px}
-#arms button{position:relative;width:62px;height:48px;border-radius:10px;background:var(--glass);touch-action:none}
+#arms{right:max(12px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 200px)}
+body.play.foot #arms{display:flex;gap:5px}
+#arms button{position:relative;width:55px;height:48px;border-radius:10px;background:var(--glass);touch-action:none}
 #arms button[aria-pressed=true]{background:rgba(243,233,221,.86)}
-#arms svg{position:absolute;left:6px;top:4px;width:50px;height:20px;fill:var(--bone);stroke:none}#arms [aria-pressed=true] svg{fill:var(--umber)}
+#arms svg{position:absolute;left:4px;top:4px;width:47px;height:20px;fill:var(--bone);stroke:none}#arms [aria-pressed=true] svg{fill:var(--umber)}
 #arms b{position:absolute;right:8px;bottom:1px;font-size:14px;line-height:1.35;font-variant-numeric:tabular-nums}#arms [aria-pressed=true] b{color:var(--umber)}
 #act{position:fixed;display:none;right:max(14px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 204px);min-height:46px;padding:0 18px;border-radius:23px;background:var(--bone);color:var(--umber);font-size:16px;align-items:center;gap:8px;touch-action:none;box-shadow:0 3px 14px #0005}
-body.play #act{display:flex}#act.off,body.trip #act,body.setting #act,body.preview #act{display:none!important}#act.hit{background:var(--red);color:#fff}
+body.play #act{display:flex}body.foot #act{bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 262px)}#act.off,body.trip #act,body.setting #act,body.preview #act{display:none!important}#act.hit{background:var(--red);color:#fff}
 #act svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 body:not(.touch) #act::after{content:"E";font-size:12px;padding:0 6px;border-radius:4px;background:rgba(42,29,22,.18)}
 #bag{top:max(12px,env(safe-area-inset-top));left:max(14px,env(safe-area-inset-left));padding:7px 13px;border-radius:12px;background:var(--glass);font-size:17px;line-height:1.5;direction:rtl}
@@ -194,16 +203,19 @@ body.scope #cross{opacity:0}
 #scope svg{position:absolute;left:50%;top:50%;width:min(88vw,88vh);height:min(88vw,88vh);transform:translate(-50%,-50%);stroke:#0a0806;stroke-width:.35}
 body.trip .ft:not(#bag){opacity:.0;pointer-events:none}
 body.setting .ft,body.preview .ft{display:none!important}
-@media (orientation:landscape) and (max-height:520px){#arms{right:calc(max(18px,env(safe-area-inset-right)) + 188px);bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px))}#act{bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 176px)}body.foot #act{right:calc(max(18px,env(safe-area-inset-right)) + 188px);bottom:calc(max(16px,env(safe-area-inset-bottom) + 8px) + 58px)}#stick{height:74vh}}
+@media (orientation:landscape) and (max-height:520px){#arms{right:calc(max(18px,env(safe-area-inset-right)) + 188px);bottom:max(16px,calc(env(safe-area-inset-bottom) + 8px))}#jmp{bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 122px)}#crh{bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 134px)}#act{bottom:calc(max(18px,env(safe-area-inset-bottom) + 10px) + 176px)}body.foot #act{right:calc(max(18px,env(safe-area-inset-right)) + 188px);bottom:calc(max(16px,env(safe-area-inset-bottom) + 8px) + 58px)}#stick{height:74vh}}
 </style>
 <div id="scope" class="ft" aria-hidden="true"><svg viewBox="-50 -50 100 100"><path d="M-50 0H-7M7 0H50M0-50V-7M0 7V50M-5 0H-1.400M1.400 0H5M0-5V-1.400M0 1.400V5" stroke-width=".28"/><path d="M-50 0H-22M22 0H50M0 22V50" stroke-width="1.300"/><path d="M-1.500 8H1.500M-1.200 13H1.200M-.9 18H.9M-12-1V1M-17-1V1M12-1V1M17-1V1"/><circle r=".45" fill="#c8261a" stroke="none"/></svg></div>
 <div id="cross" class="ft" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-<div id="bag" class="ft" role="status"><div><span>ضب</span><b id="nD">0</b></div><div><span>طير</span><b id="nB">0</b></div></div>
+<div id="bag" class="ft" role="status"><div><span>ضب</span><b id="nD">0</b></div><div><span>طير</span><b id="nB">0</b></div><div id="kd" hidden><span>قتل</span><b id="nK">0</b></div></div>
 <div id="stick" class="ft"><div id="ring"><div id="nub"></div></div></div>
 <button id="aim" class="ft" aria-label="صوّب"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button>
 <button id="rel" class="ft" aria-label="عبّي السلاح"><svg viewBox="0 0 24 24"><path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M19.500 3.500v4h-4"/></svg></button>
 <button id="fire" class="ft" aria-label="ارمي"><svg viewBox="0 0 24 24"><path d="M9 21V10c0-3 1.500-5.500 3-7 1.500 1.500 3 4 3 7v11zM9 17h6"/></svg></button>
-<div id="arms" class="ft"><button id="w_ak" aria-label="كلاشنكوف"><svg viewBox="0 0 64 24"><path d="M2 9l11 1 4-2h24v2h6l1-3h2l0 3h12v2H48l-1 2h-9l-5 0c1 4 3 6 6 8l-5 2c-3-3-5-6-6-10h-4l-2 6h-4l1-6h-4L2 16z"/></svg><b>30</b></button><button id="w_sn" aria-label="قناص"><svg viewBox="0 0 64 24"><path d="M2 12l8-2 9 1h6V8h-3V5h18v3h-3v3h25v2H40l-10 2-4 1-2 5h-4l1-5-8 0-11 4z"/></svg><b>5</b></button><button id="w_ps" aria-label="مسدس"><svg viewBox="0 0 64 24"><path d="M18 5h27v6H34l-1 3h-5l-2 7h-8l3-10h-3z"/></svg><b>15</b></button></div>
+<div id="arms" class="ft"><button id="w_ak" aria-label="كلاشنكوف"><svg viewBox="0 0 64 24"><path d="M2 9l11 1 4-2h24v2h6l1-3h2l0 3h12v2H48l-1 2h-9l-5 0c1 4 3 6 6 8l-5 2c-3-3-5-6-6-10h-4l-2 6h-4l1-6h-4L2 16z"/></svg><b>30</b></button><button id="w_sn" aria-label="قناص"><svg viewBox="0 0 64 24"><path d="M2 12l8-2 9 1h6V8h-3V5h18v3h-3v3h25v2H40l-10 2-4 1-2 5h-4l1-5-8 0-11 4z"/></svg><b>5</b></button><button id="w_ps" aria-label="مسدس"><svg viewBox="0 0 64 24"><path d="M18 5h27v6H34l-1 3h-5l-2 7h-8l3-10h-3z"/></svg><b>15</b></button><button id="w_rl" aria-label="قاذف"><svg viewBox="0 0 64 24"><path d="M2 8l5 1h20v-2h4v2h12l3-3 9 2 7 4-7 4-9 2-3-3H31l-1 7h-4l0-7h-6l-1 5h-4l1-5H7l-5 1z"/></svg><b>1</b></button><button id="w_gr" aria-label="رمانة"><svg viewBox="0 0 64 24"><path d="M29 2h8l9 5-1 3-7-3v2c4 1 6 4 6 7 0 4-4 7-10 7s-10-3-10-7c0-3 2-6 6-7z"/></svg><b>3</b></button></div>
+<button id="jmp" class="ft" aria-label="اقفز"><svg viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5M5 20h14"/></svg></button>
+<button id="crh" class="ft" aria-label="انحني"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+
 <button id="act" class="off"><svg viewBox="0 0 24 24"><path d="M10 4H5v16h5M20 12H10M16 8l4 4-4 4"/></svg><span></span></button>
 
 <style>

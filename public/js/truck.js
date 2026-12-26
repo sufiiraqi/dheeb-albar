@@ -24,16 +24,16 @@ const VS = FIELD + /* glsl */`
 attribute float aMat,aAo; varying vec3 vL,vW,vN,vNL,vRd; varying float vAo,vZ,vCr; flat out float vM; uniform vec3 uCam;
 void main(){ vL=position; vNL=normal; vM=aMat; vAo=aAo; vec3 n=normal; vec4 w=shape(position,n,vCr); vW=w.xyz; mat3 r=mat3(modelMatrix); vN=r*n; vRd=transpose(r)*(w.xyz-uCam); vec4 v=viewMatrix*w; vZ=-v.z; gl_Position=projectionMatrix*v; }`;
 const FS = COMMON + /* glsl */`
-uniform sampler2D tDecal; uniform float uBrake,uLamp,uRev,uDirt,uPart; uniform float uGl[6],uOff[6]; uniform vec3 uGp[6]; uniform float uDead; uniform vec3 uTone; varying vec3 vL,vW,vN,vNL,vRd; varying float vAo,vZ,vCr; flat in float vM;
+uniform sampler2D tDecal; uniform float uBrake,uLamp,uRev,uDirt,uPart; uniform float uGl[6],uOff[6]; uniform vec3 uGp[6]; uniform float uDead,uBurn; uniform vec3 uTone; varying vec3 vL,vW,vN,vNL,vRd; varying float vAo,vZ,vCr; flat in float vM;
 //                      paint            glass            plastic          chrome           red lens         clear lens       rubber           under            alloy            steel            amber            guide            drl              gloss            plate
 #ifdef GEN
 uniform vec4 uS0,uS1,uS2,uS3,uS4; uniform vec3 uPaint,uAcc;
 // uS0 belt, decal top, decal shift, screen top   uS1 door split, second split, plate height, tail start   uS2 bonnet   uS3 cabin back, front, roof, half width   uS4 front seat, rear seat, handle height, nose curve
 #endif
 const vec4 A[17]=vec4[17](vec4(.70,.69,.67,.42),vec4(.012,.014,.016,.05),vec4(.026,.026,.027,.62),vec4(.60,.60,.60,.20),vec4(.20,.008,.006,.12),vec4(.42,.43,.44,.10),vec4(.030,.029,.028,.88),vec4(.022,.021,.020,.85),vec4(.050,.050,.054,.33),vec4(.30,.29,.28,.42),vec4(.55,.30,.03,.35),vec4(.55,.03,.02,.2),vec4(.8,.8,.8,.2),vec4(.012,.012,.013,.18),vec4(.74,.74,.72,.4),vec4(.36,.030,.020,.42),vec4(.115,.098,.072,.93));
-uniform float uDrv;
+uniform float uDrv; uniform vec3 uPas; uniform vec4 uIn;
 float el(vec3 o,vec3 d,vec3 c,vec3 r){ vec3 p=(o-c)/r,q=d/r; float a=dot(q,q),b=dot(p,q),e=dot(p,p)-1.,h=b*b-a*e; if(h<0.) return 1e4; float t=(-b-sqrt(h))/a; return t<0.?1e4:t; }
-#define DRIVER(B) if(uDrv>.5){ vec3 b_=B; a=el(o,d,b_+vec3(0.,.02,-.12),vec3(.225,.33,.17)); if(a<t){t=a;n=normalize((o+d*a-b_-vec3(0.,.02,-.12))/vec3(.05,.11,.03));al=vec3(.050,.043,.034);op=0.;} a=el(o,d,b_+vec3(0.,.50,-.06),vec3(.098,.135,.115)); if(a<t){t=a;vec3 h_=o+d*a-b_-vec3(0.,.50,-.06);n=normalize(h_);op=0.;float w_=step(.02+h_.z*-.25,h_.y);al=w_>.5?mix(vec3(.50,.40,.37),vec3(.36,.10,.095),step(.5,fract((h_.x+h_.y)*46.))*step(.5,fract((h_.x-h_.y)*46.))):vec3(.36,.215,.135);} a=min(el(o,d,b_+vec3(-.16,.08,.22),vec3(.055,.06,.24)),el(o,d,b_+vec3(.16,.08,.22),vec3(.055,.06,.24))); if(a<t){t=a;n=vec3(0.,1.,0.);al=vec3(.050,.043,.034);op=0.;} }
+#define DRIVER(B,K) if(K>.5){ vec3 b_=B; a=el(o,d,b_+vec3(0.,.02,-.12),vec3(.225,.33,.17)); if(a<t){t=a;n=normalize((o+d*a-b_-vec3(0.,.02,-.12))/vec3(.05,.11,.03));al=vec3(.050,.043,.034);op=0.;} a=el(o,d,b_+vec3(0.,.50,-.06),vec3(.098,.135,.115)); if(a<t){t=a;vec3 h_=o+d*a-b_-vec3(0.,.50,-.06);n=normalize(h_);op=0.;float w_=step(.02+h_.z*-.25,h_.y);al=w_>.5?mix(vec3(.50,.40,.37),vec3(.36,.10,.095),step(.5,fract((h_.x+h_.y)*46.))*step(.5,fract((h_.x-h_.y)*46.))):vec3(.36,.215,.135);} a=min(el(o,d,b_+vec3(-.16,.08,.22),vec3(.055,.06,.24)),el(o,d,b_+vec3(.16,.08,.22),vec3(.055,.06,.24))); if(a<t){t=a;n=vec3(0.,1.,0.);al=vec3(.050,.043,.034);op=0.;} }
 // a simple cabin seen through the glass: seats, dash, wheel, and daylight through the far windows
 float bx(vec3 o,vec3 d,vec3 c,vec3 h,inout vec3 n){vec3 m=1./d,k=abs(m)*h,q=m*(o-c),a=-q-k,b=-q+k;float t=max(max(a.x,a.y),a.z),e=min(min(b.x,b.y),b.z);if(t>e||t<0.)return 1e4;n=-sign(d)*step(a.yzx,a.xyz)*step(a.zxy,a.xyz);return t;}
 #ifdef GEN
@@ -45,7 +45,7 @@ vec3 cabin(vec3 o,vec3 d,vec3 wd){
   BX(vec3(.38,.86,s),vec3(.25,.12,.27),cl) BX(vec3(-.38,.86,s),vec3(.25,.12,.27),cl) BX(vec3(.38,1.14,s-.27),vec3(.235,.27,.07),cl) BX(vec3(-.38,1.14,s-.27),vec3(.235,.27,.07),cl) BX(vec3(.38,1.50,s-.30),vec3(.12,.075,.04),cl*.8) BX(vec3(-.38,1.50,s-.30),vec3(.12,.075,.04),cl*.8) BX(vec3(0.,1.08,uS3.y-.32),vec3(.76,.16,.17),vec3(.050,.048,.046))
   if(uS4.y>-50.){ BX(vec3(0.,.86,uS4.y+.25),vec3(.66,.12,.25),cl) BX(vec3(0.,1.12,uS4.y),vec3(.66,.30,.07),cl) }
   { vec3 wc=vec3(.38,1.23,s+.42),wn=vec3(0.,.42,-.907); float g=dot(wc-o,wn)/dot(d,wn); if(g>0.&&g<t){ vec3 h=o+d*g-wc; float r=length(h); if(abs(r-.178)<.015||(r<.17&&(abs(h.x)<.014&&h.y<0.||abs(h.y+.01)<.016))||r<.045){ al=vec3(.022); n=-wn; op=0.; t=g; } } }
-  DRIVER(vec3(.38,1.,s-.02))
+  DRIVER(vec3(.38,1.,s-.02),uDrv) DRIVER(vec3(-.38,1.,s-.02),uPas.x) if(uS4.y>-50.){ DRIVER(vec3(.38,1.,uS4.y+.22),uPas.y) DRIVER(vec3(-.38,1.,uS4.y+.22),uPas.z) }
   vec3 c=al*(uAmU*1.06*(.55+.45*n.y)+uSunC*.05+vec3(.012,.020,.026)*uNight); return mix(c,envL(wd,2.5)*.92,op); }
 #else
 vec3 cabin(vec3 o,vec3 d,vec3 wd){
@@ -55,13 +55,15 @@ vec3 cabin(vec3 o,vec3 d,vec3 wd){
   #define BX(C,H,A) a=bx(o,d,C,H,m); if(a<t){t=a;n=m;al=A;op=0.;}
   vec3 cl=vec3(.150,.128,.108); BX(vec3(.37,.86,.02),vec3(.25,.12,.27),cl) BX(vec3(-.37,.86,.02),vec3(.25,.12,.27),cl) BX(vec3(.37,1.14,-.25),vec3(.235,.27,.07),cl) BX(vec3(-.37,1.14,-.25),vec3(.235,.27,.07),cl) BX(vec3(.37,1.50,-.28),vec3(.12,.075,.04),cl*.8) BX(vec3(-.37,1.50,-.28),vec3(.12,.075,.04),cl*.8) BX(vec3(0.,1.12,-.90),vec3(.68,.30,.07),cl) BX(vec3(0.,1.08,.76),vec3(.76,.16,.17),vec3(.050,.048,.046))
   { vec3 wc=vec3(.37,1.23,.44),wn=vec3(0.,.42,-.907); float s=dot(wc-o,wn)/dot(d,wn); if(s>0.&&s<t){ vec3 h=o+d*s-wc; float r=length(h); if(abs(r-.178)<.015||(r<.17&&(abs(h.x)<.014&&h.y<0.||abs(h.y+.01)<.016))||r<.045){ al=vec3(.022); n=-wn; op=0.; t=s; } } }
-  DRIVER(vec3(.37,1.,.0))
+  DRIVER(vec3(.37,1.,.0),uDrv) DRIVER(vec3(-.37,1.,.0),uPas.x) DRIVER(vec3(.37,1.,-.64),uPas.y) DRIVER(vec3(-.37,1.,-.64),uPas.z)
   vec3 c=al*(uAmU*1.06*(.55+.45*n.y)+uSunC*.05+vec3(.012,.020,.026)*uNight); return mix(c,envL(wd,2.5)*.92,op); }
 #endif
 // broken glass: rays from the blow, rings between them, teeth left in the frame
 float crack(vec2 d,float reach){ float r=length(d); if(r>reach) return 0.; float a=atan(d.y,d.x)/6.28318*27.+7.; a+=(texture(tNoise,d*.9+.3).r-.5)*1.3*smoothstep(.02,.4,r); float id=floor(a),f=abs(fract(a)-.5); float w=max(.0011,vZ*uZoom*.00042); float ray=1.-smoothstep(w,w*2.2,(.5-f)*r*.33); float h=hash12(vec2(id,3.)); float rr=pow(r*3.4,.72)*6.+h*2.6+(fract(a)-.5)*(h-.4)*1.1; float ring=(1.-smoothstep(w,w*2.4,abs(fract(rr)-.5)*r*.16+.0004))*step(h,.92-r*1.1); float core=1.-smoothstep(.012,.05,r); return clamp(max(ray*mix(1.,.45,h),ring*.7)*mix(1.,.5,smoothstep(.1,.8,r))+core,0.,1.)*smoothstep(reach,reach*.5,r); }
 vec3 dec(vec2 u){return textureLod(tDecal,u,clamp(log2(vZ*uZoom*.30),0.,5.)).rgb;}
 void main(){
+  // looked at from the driver's seat, the painted cabin makes way for the real one
+  if(uIn.x>.5&&uPart<.1&&(!gl_FrontFacing||vL.y>.50&&vL.z<uIn.y&&vL.z>uIn.z)) discard;
   int m=int(vM+.5); vec3 N=normalize(vN),V=normalize(uCam-vW),NL=normalize(vNL); if(dot(N,V)<0.) N=normalize(N-V*dot(N,V)*1.02);
   vec3 alb=A[m].rgb; if(m==0) alb*=uTone;
 #ifdef GEN
@@ -145,6 +147,8 @@ void main(){
   float low=uPart>.5?.55:smoothstep(1.15,.35,vL.y)*.95+smoothstep(-1.9,-2.7,vL.z)*.35*(1.-smoothstep(1.2,1.5,vL.y))+max(NL.y,0.)*.35;
   float dirt=clamp(low*(.35+uDirt*1.25)*(.45+n*.95)-.16,0.,.86); dirt*=m==1?.35:1.-.72*gl; if(m==11||m==12) dirt*=.3; if(m==4||m==5||m==14) dirt*=.55;
   alb=mix(alb,vec3(.40,.285,.195),dirt); ro=mix(ro,.92,dirt); clear*=1.-dirt*1.05; clear=max(clear,0.); metal*=1.-dirt;
+  // paint blistered off, soot, and the first rust; while it is still hot the seams glow
+  if(uBurn>.01){ vec3 q=texture(tNoise,vL.zy*.7+vL.x*.31).rgb,q2=texture(tNoise,vL.xz*1.9+vL.y*.6).rgb; float hi_=smoothstep(.2,1.5,vL.y),b=clamp(min(uBurn,1.)*2.3-.55+(q.r-.45)*1.5+hi_*.35-(1.-min(uBurn,1.))*.5,0.,1.); vec3 so=mix(vec3(.013,.012,.0115),vec3(.040,.037,.035),q2.r); so=mix(so,vec3(.150,.066,.032),smoothstep(.55,.85,q.g*.6+q2.b*.5)*.75); so=mix(so,vec3(.17,.165,.16),smoothstep(.78,.95,q2.g+.1*q.r)*.4); alb=mix(alb,so,b); ro=mix(ro,.86,b); clear*=1.-b; metal*=1.-b*.8; emi*=1.-b; float hot=clamp(uBurn-1.,0.,1.); emi+=vec3(1.,.17,.02)*hot*hot*b*smoothstep(.70,.92,q2.g*.55+q.b*.55)*smoothstep(1.35,.5,vL.y)*(.6+.4*sin(uTime*7.+vL.z*5.))*.55; }
   emi=max(emi,vec3(0.)); if(uPart>.04&&uPart<.1) ao=max(ao,.5); if(uWet>.01){ ro*=mix(1.,.62,uWet); alb*=mix(1.,.80,uWet*(1.-metal)*step(clear,.3)); }
   float rnd=ign();
   float nl=max(dot(N,uSun),0.); float sh=sunBase(vW.xz)*dustLight(vW); if(nl>0.) sh*=sunShadow(vW,N*1.6,rnd,3.2); sh*=smoothstep(.0,.35,ao+.05);
@@ -179,7 +183,7 @@ const V4 = (a, b, c, d) => ({ value: new THREE.Vector4(a, b, c, d) });
 function gen(sp) { const spare = sp.en === 'WAAL' || sp.en === 'AQRAB', d = sp.doors; return { uS0: V4(sp.belt, sp.uTop, sp.zo, sp.uWt), uS1: V4(sp.split, d[3] ?? -9, (sp.plateY ?? .66) + (spare ? 10 : 0), sp.rear + .16), uS2: V4(...sp.hood), uS3: V4(sp.kind === 1 ? sp.cabR + .12 : sp.cabR + .06, sp.cabF + .06, sp.roof - .04, sp.chw - .02), uS4: V4(sp.seat[0], sp.seat[1] ?? -99, sp.hy, sp.nose), uPaint: { value: new THREE.Vector3(...sp.paint) }, uAcc: { value: new THREE.Vector3(...sp.accent) } }; }
 let wheelGeo = null;
 export async function makeTruck(json, decal, spec) {
-  const v3 = () => new THREE.Vector3(), uni = { tDecal: { value: decal }, uBrake: { value: 0 }, uLamp: { value: 1 }, uRev: { value: 0 }, uDirt: { value: .15 }, tDef: { value: null }, uDmg: { value: 0 }, uBk: { value: 0 }, uDead: { value: 0 }, uTone: { value: new THREE.Vector3(1, 1, 1) }, uDrv: { value: 0 }, uGl: { value: [0, 0, 0, 0, 0, 0] }, uOff: { value: [0, 0, 0, 0, 0, 0] }, uGp: { value: [0, 1, 2, 3, 4, 5].map(v3) }, ...(spec ? gen(spec) : {}) }, GD = spec ? { GEN: 1 } : {};
+  const v3 = () => new THREE.Vector3(), uni = { tDecal: { value: decal }, uBrake: { value: 0 }, uLamp: { value: 1 }, uRev: { value: 0 }, uDirt: { value: .15 }, tDef: { value: null }, uDmg: { value: 0 }, uBk: { value: 0 }, uDead: { value: 0 }, uBurn: { value: 0 }, uTone: { value: new THREE.Vector3(1, 1, 1) }, uDrv: { value: 0 }, uPas: { value: v3() }, uIn: { value: new THREE.Vector4() }, uGl: { value: [0, 0, 0, 0, 0, 0] }, uOff: { value: [0, 0, 0, 0, 0, 0] }, uGp: { value: [0, 1, 2, 3, 4, 5].map(v3) }, ...(spec ? gen(spec) : {}) }, GD = spec ? { GEN: 1 } : {};
   const M = (part, defines, more) => mat({ defines: { ...GD, ...defines }, vertexShader: VS, fragmentShader: FS, uniforms: Object.assign({ uPart: { value: part } }, uni, more) }); const none = { value: 0 };
   const dvs = FIELD + 'void main(){ vec3 n=normal; float c; gl_Position=projectionMatrix*viewMatrix*shape(position,n,c); }', D = (defines, more) => mat({ defines, vertexShader: dvs, fragmentShader: 'void main(){gl_FragColor=vec4(gl_FragCoord.z*8.-3.5);}', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, uniforms: Object.assign({}, uni, more) });
   const mb = M(0, { FIELD_ON: 1 }, { uBk: none }), mh = M(0, { FIELD_ON: 1 }), mw = M(1, {}), db = D({ FIELD_ON: 1 }, { uBk: none }), dh = D({ FIELD_ON: 1 }), dw = D({}); const md = M(.05, { FIELD_ON: 1 }, { uBk: none, uOff: { value: [0, 0, 0, 0, 0, 0] } }); md.side = THREE.DoubleSide; md.userData.depth = db; mb.userData.depth = db; mh.userData.depth = dh; mw.userData.depth = dw; mh.side = mb.side = THREE.DoubleSide; const root = new THREE.Group();
