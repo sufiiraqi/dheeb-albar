@@ -1,7 +1,7 @@
 // ذيب البر: the game's page and its live server.
 // The page's files are served as they are; /live is one small room that passes on where everyone is. It stores nothing.
 import { DurableObject } from 'cloudflare:workers';
-const SEATS = 4, ALL = 60, MAX = 4096, KEYS = new Set(['v', 'r', 'h', 'n', 's', 'd', 'k', 'u', 'w', 'sh', 'e', 'g', 'b']), FRONT = ['v', 'r', 'h', 'n'];
+const SEATS = 4, ALL = 60, MAX = 4096, KEYS = new Set(['v', 'r', 'h', 'n', 's', 'd', 'k', 'u', 'w', 'sh', 'e', 'g', 'b', 'a']), FRONT = ['v', 'r', 'h', 'n'];
 const pick = p => { const o = {}; for (const k of FRONT) if (k in p) o[k] = p[k]; return o; }, NAME = /^[a-z0-9]{4,12}$/;
 export class Desert extends DurableObject {
   constructor(ctx, env) {

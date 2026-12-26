@@ -14,6 +14,7 @@ export const U = {               // uniforms shared by every material
   // time of day and weather, all driven from weather.js
   tSV: { value: null }, uSunT: { value: new THREE.Vector3(-.85, .27, .45).normalize() }, uAmU: { value: new THREE.Vector3(.158, .148, .163) }, uAmH: { value: new THREE.Vector3(.142, .114, .102) }, uAmD: { value: new THREE.Vector3(.09, .06, .041) }, uAmS: { value: new THREE.Vector3(.06, .038, .021) },
   uFogC: { value: new THREE.Vector3(.225, .196, .186) }, uFogS: { value: new THREE.Vector3(.52, .36, .235) }, uFogD: { value: 1 }, uZen: { value: new THREE.Vector3() }, uHor: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() }, uLit: { value: new THREE.Vector3() }, uDrk: { value: new THREE.Vector3() },
+  uCrat: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e6, 1e6, 1, 0)) }, uCrN: { value: 0 },
   uCld: { value: new THREE.Vector4(.3, 1, .42, .3) }, uNight: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 },
   uHL: { value: new THREE.Vector4(0, 0, 0, 0) }, uHLd: { value: new THREE.Vector3(0, 0, 1) }, uHLu: { value: new THREE.Vector3(0, 1, 0) }, uTL: { value: new THREE.Vector4(0, 0, 0, 0) }
 };
@@ -91,7 +92,13 @@ float sunBase(vec2 p){return texture(tSV,wuv(p)).r*cloudShade(p)*(1.-.38*uStorm)
 vec3 skyLite(vec3 r){float y=max(r.y,0.); float s=max(dot(r,uSunT),0.); vec3 c=mix(uHor,uZen,1.-exp(-y*3.5)); vec2 p=r.xz/(y+.12); float n=textureLod(tNoise,p*.05-uCloudOff*.00042,1.).r; c=mix(c,mix(uLit*.75,uDrk*1.6,smoothstep(.3,.6,n)),smoothstep(.45-uCld.x*.45,.62-uCld.x*.45,n)); return c+uGlow*pow(s,12.)*.6*(1.-uCld.x*.7);}
 `;
 
-export const HEIGHT = /* glsl */`
+// great holes blown in the ground: where, how wide, how deep
+export const CRATER = /* glsl */`uniform vec4 uCrat[8]; uniform float uCrN;
+float crR(vec2 d,vec4 c){ float a=atan(d.y,d.x); return length(d)/(c.z*(1.+.055*sin(3.*a+c.x)+.045*sin(5.*a+c.y)+.025*sin(11.*a+c.x*3.))); }
+float crH(float r){ float h=r<1.?-(1.-r*r)*(1.-.30*r*r):0.; float q=(r-1.06)/.24; return h+.19*exp(-q*q)+(r>1.?.07*exp(-(r-1.)*2.4):.07*r*r); }
+float crat(vec2 w){ float h=0.; for(int i=0;i<8;i++){ if(float(i)>=uCrN) break; vec4 c=uCrat[i]; vec2 d=w-c.xy; if(dot(d,d)>c.z*c.z*7.) continue; h+=crH(crR(d,c))*c.w; } return h; }
+`;
+export const HEIGHT = CRATER + /* glsl */`
 uniform sampler2D tH,tD;
 vec4 bw(float f){float g=1.-f;return vec4(g*g*g,3.*f*f*f-6.*f*f+4.,3.*g*g*g-6.*g*g+4.,f*f*f)/6.;}
 vec4 hq(ivec2 p){return texelFetch(tH,p&1023,0);}
@@ -100,7 +107,7 @@ float macroH(vec2 w){ // cubic B-spline over the baked height field, 4 fetches
   vec4 a=hq(b+ivec2(-1,-1)),c=hq(b+ivec2(1,-1)),d=hq(b+ivec2(-1,1)),e=hq(b+ivec2(1,1));
   float r0=wx.x*a.x+wx.y*a.y+wx.z*c.x+wx.w*c.y, r1=wx.x*a.z+wx.y*a.w+wx.z*c.z+wx.w*c.w;
   float r2=wx.x*d.x+wx.y*d.y+wx.z*e.x+wx.w*e.y, r3=wx.x*d.z+wx.y*d.w+wx.z*e.z+wx.w*e.w;
-  return wy.x*r0+wy.y*r1+wy.z*r2+wy.w*r3;
+  return wy.x*r0+wy.y*r1+wy.z*r2+wy.w*r3+(uCrN>.5?crat(w):0.);
 }
 float detAmp(vec4 m){float road=1.-smoothstep(2.6,6.5,m.a*20.);return mix(1.,.28,road)*(1.-.75*m.b);}
 `;

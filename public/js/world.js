@@ -1,6 +1,6 @@
 // Open, endlessly repeating 4 x 4 km desert: height field, ground shader, stones and shrubs.
 import * as THREE from './three.module.min.js';
-import { U, COMMON, HEIGHT, DEPTH, mat } from './glsl.js';
+import { U, COMMON, HEIGHT, DEPTH, mat , CRATER} from './glsl.js';
 const N = 1024, CELL = 4, W = N * CELL, DN = 256, DS = 64;      // detail tile: 64 m
 const wrap = (a, n) => ((a % n) + n) % n;
 export function hash(x, y, s) { let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(s, 83492791); h ^= h >>> 16; h = Math.imul(h, 0x7feb352d); h ^= h >>> 15; h = Math.imul(h, 0x846ca68b); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
@@ -53,8 +53,12 @@ export class World {
   height(x, z) { const h = this.height0(x, z), g = this.heapAt ? this.heapAt(x, z) : -1e9; return g > h ? g : h; }
   height0(x, z) {
     const m = this.macro(x, z), rd = Math.abs(this.roadDist(x, z)), sd = this.bil(this.sand, x, z); let k = Math.max(0, Math.min(1, (rd - 2.6) / 3.9)); k = 1 - k * k * (3 - 2 * k);
-    let h = m + (this.detail(x, z) - .5) * .36 * (1 - .72 * k) * (1 - .75 * sd); for (const f of this.slabs) { const dx = x - f.x, dz = z - f.z; if (Math.abs(dx * f.c - dz * f.s) < f.hx && Math.abs(dx * f.s + dz * f.c) < f.hz && f.y > h) h = f.y; } return h;
+    let h = m + (this.detail(x, z) - .5) * .36 * (1 - .72 * k) * (1 - .75 * sd); if (this.cr) h += this.crat(x, z); for (const f of this.slabs) { const dx = x - f.x, dz = z - f.z; if (Math.abs(dx * f.c - dz * f.s) < f.hx && Math.abs(dx * f.s + dz * f.c) < f.hz && f.y > h) h = f.y; } return h;
   }
+  // a hole for good, with its thrown-up rim; the furthest one is given up when there are too many
+  crater(x, z, r, d) { const C = this.cr ??= []; for (const c of C) if (Math.hypot(c[0] - x, c[1] - z) < Math.max(r, c[2]) * .45) { c[2] = Math.max(c[2], r); c[3] = Math.min(Math.max(c[3], d) * 1.12, c[2] * .55); this.dig(); return c; } if (C.length >= 8) { let b = 0, m = -1; C.forEach((c, i) => { const e = Math.hypot(c[0] - x, c[1] - z); if (e > m) { m = e; b = i; } }); C.splice(b, 1); } const c = [x, z, r, d]; C.push(c); this.dig(); return c; }
+  dig() { const L = U.uCrat.value, C = this.cr; for (let i = 0; i < 8; i++) L[i].set(...(C[i] || [1e6, 1e6, 1, 0])); U.uCrN.value = C.length; }
+  crat(x, z) { let h = 0; for (const c of this.cr) { const dx = x - c[0], dz = z - c[1], l2 = dx * dx + dz * dz; if (l2 > c[2] * c[2] * 7) continue; const a = Math.atan2(dz, dx), r = Math.sqrt(l2) / (c[2] * (1 + .055 * Math.sin(3 * a + c[0]) + .045 * Math.sin(5 * a + c[1]) + .025 * Math.sin(11 * a + c[0] * 3))), q = (r - 1.06) / .24; h += ((r < 1 ? -(1 - r * r) * (1 - .30 * r * r) : 0) + .19 * Math.exp(-q * q) + (r > 1 ? .07 * Math.exp(-(r - 1) * 2.4) : .07 * r * r)) * c[3]; } return h; }
   soft(x, z) { const rd = Math.abs(this.roadDist(x, z)), sd = this.bil(this.sand, x, z); return Math.max(rd < 2.8 ? .22 : .42, sd * 1.0); }
 }
 
@@ -73,7 +77,7 @@ void main(){ vec2 g=position.xy; float sz=iN.z; vec2 w=iN.xy+g/${G}.*sz; float d
   float range=(sz<100.?${R0.toFixed(1)}:46.)*sz/${L0.toFixed(1)}; float k=clamp((d*uZoom/range-.70)/.27,0.,1.); w-=fract(g*.5)*2.*sz/${G}.*k; d=distance(w,uCam.xz)*uZoom;
   float h=macroH(w); vDf=1.-smoothstep(55.,130.,d); if(vDf>0.){ vec4 mk=textureLod(tMask,wuv(w),0.); h+=(textureLod(tD,w/64.,0.).r-.5)*.36*detAmp(mk)*vDf; }
   vW=vec3(w.x,h,w.y); vec4 v=viewMatrix*vec4(vW,1.); vZ=-v.z; gl_Position=projectionMatrix*v; }`,
-    fragmentShader: COMMON + /* glsl */`
+    fragmentShader: COMMON + CRATER + /* glsl */`
 uniform sampler2D tD,tAc,tAn,tBc,tBn,tCc,tCn,tTrk,tMid,tFar; uniform vec4 uTrk,uMid,uFar; varying vec3 vW; varying float vZ,vDf;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 uniform float uSalt; uniform vec4 uSal; uniform vec3 uSalD;
@@ -93,7 +97,7 @@ float trkH(vec2 p){return (textureLod(tTrk,p*uTrk.z,0.).r-.5)*.36;}
 float midH(vec2 p){return (texture(tMid,p*uMid.z).r-.5)*.36;}
 void main(){
   vec2 p=vW.xz; vec3 V=uCam-vW; float dist=length(V); V/=dist; dist*=uZoom; float rnd=ign();
-  vec4 mk=texture(tMask,wuv(p)); vec4 nr=texture(tNrm,wuv(p)); vec3 Nm; Nm.xz=nr.xy*2.-1.; Nm.y=sqrt(max(1.-dot(Nm.xz,Nm.xz),.02));
+  vec4 mk=texture(tMask,wuv(p)); vec4 nr=texture(tNrm,wuv(p)); vec3 Nm; Nm.xz=nr.xy*2.-1.; Nm.y=sqrt(max(1.-dot(Nm.xz,Nm.xz),.02)); float cin=0.,cej=0.; if(uCrN>.5){ for(int i=0;i<8;i++){ if(float(i)>=uCrN) break; vec4 c=uCrat[i]; vec2 d=p-c.xy; float l2=dot(d,d); if(l2>c.z*c.z*14.) continue; float r=crR(d,c),e=.04; vec2 u=d/max(sqrt(l2),.01); if(l2<c.z*c.z*7.){ float g=(crH(r+e)-crH(max(r-e,0.)))/(2.*e)*c.w/c.z; vec2 rg0=vec2(texture(tNoise,p*.9).r-.42,texture(tNoise,p*.9+.37).r-.42)*smoothstep(1.7,.7,r)*1.1; Nm=normalize(vec3(Nm.xz/Nm.y-u*g+rg0,1.)).xzy; } cin=max(cin,smoothstep(1.12,.72,r)); float ry=texture(tNoise,vec2(atan(d.y,d.x)*.62+c.x,r*.05)).r; cej=max(cej,smoothstep(3.3,1.0,r)*smoothstep(.30,.62,ry+.35*smoothstep(1.9,1.,r))*(.55+.45*c.w)); } }
   float slope=1.-Nm.y; float sand=mk.b; float rd=mk.a*20.;
   // ---- tracks pressed into the ground
   float tw=0.,th=0.,fresh=0.; vec2 tg=vec2(0.); float tsh=1.; vec2 pt=p;
@@ -136,6 +140,7 @@ void main(){
   }
   vec3 alb=ac; vec2 nd=nA*1.0; float ro=.93;
   float sm=pure?1.:smoothstep(.20,.70,sand+(mid.r-.5)*.55+(.45-hA)*.75);
+  if(cin>0.||cej>0.){ vec4 cn=texture(tNoise,p*.33),c2=texture(tNoise,p*1.7); vec3 so=mix(vec3(.130,.088,.056),vec3(.235,.165,.108),cn.r*.7+c2.g*.4); alb=mix(alb,so*(.72+.5*c2.b),clamp(max(cin*.95,cej*.72),0.,.95)); alb=mix(alb,vec3(.030,.026,.023),cin*smoothstep(.45,.70,cn.g*.6+c2.r*.4)*.55); sm*=1.-max(cin,cej*.6); }
   if(sm>.0){ vec3 bc=texture(tBc,ub).rgb; alb=mix(alb,bc,sm);
 #if TIER<2
     vec3 bn=texture(tBn,ub).rgb; vec2 bg2=transpose(rot(1.1))*(bn.rg-.5)*2.; nd=mix(nd,bg2*1.05*(1.-far*.5),sm);
@@ -323,6 +328,8 @@ void main(){ const float D=27.; vec2 p=iR.xy*D+uGc.xy; vec2 c=uGc.xy; p=c+mod(p-
     for (let q = 0; q < nG; q++) { const x = x0 + r() * CS, z = z0 + r() * CS, rd = Math.abs(w.roadDist(x, z)); if (rd < 2.7 && !(rd < .35 && r() < .4)) continue; const u = r(); c.g.push([x, w.height(x, z) - .012, z, (.26 + u * u * .34) * (rd < 1 ? .5 : 1), r() * 6.28, .75 + r() * .5, r() * r(), r()]); }
     if (this.cells.size > 7000) { let n = 400; for (const q of this.cells.keys()) { this.cells.delete(q); if (--n < 0) break; } } this.cells.set(k, c); return c;
   }
+  // a great charge leaves nothing standing or lying where it was
+  clear(x, z, r) { for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) { const c = this.cell(i, j), f = s => Math.hypot(s[0] - x, s[2] - z) > r + s[3] * .5; c.s = c.s.filter(f); c.b = c.b.filter(f); c.g = c.g.filter(f); } }
   // Refills the instance buffers as the truck moves. The work is spread over many frames so it never causes a hitch.
   update(x, z, force) {
     const ci = Math.floor(x / CS), cj = Math.floor(z / CS), order = this.order || (this.order = (() => { const o = [], R = 20; for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) { const d = Math.hypot(i, j); if (d <= R) o.push([i, j, d * CS]); } return o.sort((a, b) => a[2] - b[2]); })());
