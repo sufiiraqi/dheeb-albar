@@ -50,7 +50,8 @@ export class World {
   }
   detail(x, z) { const px = x / DS * DN - .5, pz = z / DS * DN - .5, i = Math.floor(px), j = Math.floor(pz), f = px - i, g = pz - j, a = i & 255, b = (i + 1) & 255, c = (j & 255) * DN, d = ((j + 1) & 255) * DN, D = this.D; return (D[c + a] * (1 - f) + D[c + b] * f) * (1 - g) + (D[d + a] * (1 - f) + D[d + b] * f) * g; }
   // surface at a point: fills s = {h, road, sand}
-  height(x, z) {
+  height(x, z) { const h = this.height0(x, z), g = this.heapAt ? this.heapAt(x, z) : -1e9; return g > h ? g : h; }
+  height0(x, z) {
     const m = this.macro(x, z), rd = Math.abs(this.roadDist(x, z)), sd = this.bil(this.sand, x, z); let k = Math.max(0, Math.min(1, (rd - 2.6) / 3.9)); k = 1 - k * k * (3 - 2 * k);
     let h = m + (this.detail(x, z) - .5) * .36 * (1 - .72 * k) * (1 - .75 * sd); for (const f of this.slabs) { const dx = x - f.x, dz = z - f.z; if (Math.abs(dx * f.c - dz * f.s) < f.hx && Math.abs(dx * f.s + dz * f.c) < f.hz && f.y > h) h = f.y; } return h;
   }

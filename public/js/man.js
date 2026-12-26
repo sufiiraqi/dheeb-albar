@@ -27,7 +27,7 @@ export const GUNS = {
 export const ARSENAL = ['ak', 'sn', 'ps', 'rl', 'gr'];
 // how each piece rides when it is put away: bone, place, muzzle direction, top direction (all on the body at rest)
 const STOW = { sn: [CH, [-.175, 1.00, -.215], [.10, .990, -.10], [-.85, .05, -.45]], ak: [CH, [.165, 1.10, -.205], [-.16, .975, -.12], [.80, .10, -.5]], ps: [34 + 4, [-.232, .855, .030], [.02, -.985, .17], [0, .17, .985]] };
-const FS = COMMON + CABIN + /* glsl */`
+export const FS = COMMON + CABIN + /* glsl */`
 varying vec3 vL,vW,vN,vNL; varying vec2 vU; varying float vZ,vAo; flat varying float vM; uniform float uSkin,uDust,uKef,uFp; uniform sampler2D tMan,tManN; uniform vec4 uHit[6];
 float tri(vec3 p,float s,int c){ vec3 a=pow(abs(vNL),vec3(4.)); a/=a.x+a.y+a.z; return texture(tNoise,p.zy*s)[c]*a.x+texture(tNoise,p.xz*s)[c]*a.y+texture(tNoise,p.xy*s)[c]*a.z; }
 float sg(vec2 p,vec2 a,vec2 b,float r0,float r1){ vec2 d=b-a; float t=clamp(dot(p-a,d)/dot(d,d),0.,1.); return length(p-a-d*t)-mix(r0,r1,t); }
