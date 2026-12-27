@@ -22,7 +22,7 @@ export class Dust {
     this.w = world; this.wind = wind; this.n = 0; const D = this.d = {}; for (const k of ['x', 'y', 'z', 'vx', 'vy', 'vz', 'age', 'life', 's0', 's1', 'rot', 'vr', 'al', 'fl', 'tint', 'v', 'k', 'g', 'dep', 'h']) D[k] = new Float32Array(MAX); this.ord = new Uint16Array(MAX); this.keys = new Float32Array(MAX);
     const g = this.geo = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]); this.arr = new Float32Array(MAX * 12); this.ib = new THREE.InstancedInterleavedBuffer(this.arr, 12); this.ib.setUsage(THREE.DynamicDrawUsage);
     ['iA', 'iB', 'iC'].forEach((n, i) => g.setAttribute(n, new THREE.InterleavedBufferAttribute(this.ib, 4, i * 4))); g.instanceCount = 0;
-    this.uni = { tA: { value: tex.da }, tB: { value: tex.db }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uNear: { value: new THREE.Vector2(.35, 2.4) }, uKeep: { value: 0 }, uTI: { value: new THREE.Matrix4() }, uBx: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } }; this.bx = null;
+    this.uni = { tA: { value: tex.da }, tB: { value: tex.db }, tScene: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uNear: { value: new THREE.Vector2(.35, 2.4) }, uKeep: { value: 0 }, tFm: { value: null }, uFm: { value: new THREE.Vector3() }, uTI: { value: new THREE.Matrix4() }, uBx: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) } }; this.bx = null;
     const head = COMMON + `uniform sampler2D tA,tB; vec2 cellUv(vec2 u,float f,float v){float x=mod(f,8.),y=floor(f/8.)+v*4.;return (vec2(x,y)+clamp(u,.012,.988))/8.;}`;
     this.mat = mat({ uniforms: this.uni, transparent: true, depthTest: false, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
       vertexShader: head + /* glsl */`
@@ -33,7 +33,7 @@ void main(){ vec3 R=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]),T=v
   vW=w; vFr=iB.y; vV=iC.y; vAl=iB.z; { vec3 a=vec3(uFoc.x,uFoc.y+1.25,uFoc.z)-uCam; vec3 e=iA.xyz-uCam; float t=clamp(dot(e,a)/dot(a,a),0.,1.); float d=length(e-a*t); vAl*=1.-uKeep*.80*(1.-smoothstep(iA.w*.35+.5,iA.w*.8+2.0,d))*(1.-smoothstep(.80,1.02,t)); } // keep the driver's view of the truck open
   vS=iA.w; vTint=iC.x; vK=iC.z; vFl=iB.w; vSun=textureLod(tSV,wuv(iA.xz),0.).r*cloudShade(iA.xz)*(1.-.38*uStorm); vNr=step(distance(iA.xz,uTruck.xz),iA.w+6.5); vSf=vK<1.5&&iB.z>.002?shFar(w+uSun*iA.w*.3,vec3(0.),iC.x):1.; vec4 v=viewMatrix*vec4(w,1.); vZ=-v.z; gl_Position=projectionMatrix*v; if(iB.z<.002) gl_Position=vec4(9.); }`,
       fragmentShader: head + /* glsl */`
-uniform sampler2D tScene; uniform vec2 uRes,uNear; uniform mat4 uTI; uniform vec3 uBx[4]; varying vec2 vU; varying vec3 vW,vL,vC; varying float vZ,vFr,vV,vAl,vS,vSun,vTint,vK,vFl,vSf; flat varying float vNr;
+uniform sampler2D tScene,tFm; uniform vec3 uFm; uniform vec2 uRes,uNear; uniform mat4 uTI; uniform vec3 uBx[4]; varying vec2 vU; varying vec3 vW,vL,vC; varying float vZ,vFr,vV,vAl,vS,vSun,vTint,vK,vFl,vSf; flat varying float vNr;
 // length of the view ray a..b that runs inside a box of the truck
 float inside(vec3 o,vec3 d,vec3 c,vec3 h,float a,float b){vec3 m=1./(d+vec3(1e-5)),k=abs(m)*h,q=m*(o-c);vec3 n=-q-k,x=-q+k;return max(0.,min(min(min(x.x,x.y),x.z),b)-max(max(max(n.x,n.y),n.z),a));}
 void main(){ float f=floor(vFr),k=vFr-f; vec2 u0=cellUv(vU,f,vV),u1=cellUv(vU,min(f+1.,31.),vV);
@@ -45,6 +45,7 @@ void main(){ float f=floor(vFr),k=vFr-f; vec2 u0=cellUv(vU,f,vV),u1=cellUv(vU,mi
   // the truck is solid: whatever part of the puff would sit inside the body or the bed is taken out
   if(distance(vC,uTruck.xyz+vec3(0.,.8,0.))<vS+4.2){ vec3 ro=(uTI*vec4(uCam,1.)).xyz, rd=mat3(uTI)*(vW-uCam)/vZ; vis-=inside(ro,rd,uBx[0],uBx[1],z0,z1)+inside(ro,rd,uBx[2],uBx[3],z0,z1); if(vis<=0.) discard; }
   al=1.-pow(max(1.-al,.0005),min(vis/(2.*hT)*1.25,1.)); al*=smoothstep(uNear.x,vK>1.5?14.:uNear.y,vZ); 
+  if(uFm.x>0.) al*=1.-textureLod(tFm,gl_FragCoord.xy/uRes,1.).a*smoothstep(-.35,.35,(vZ-uFm.y)/uFm.z); // what hangs behind a filmed cloud stays behind it
   if(al<.004) discard; vec3 b=mix(textureLod(tB,u0,0.).rgb,textureLod(tB,u1,0.).rgb,k);
   vec3 V=normalize(uCam-vW); vec3 wp=vW+(V*.5+uSun*.35)*vS*(a.b-.25)*.8;
   vec3 L2=vL*vL; float six=L2.x*(vL.x>0.?a.r:b.r)+L2.y*(vL.y>0.?a.g:b.g)+L2.z*(vL.z>0.?.92:b.b);
@@ -144,6 +145,6 @@ void main(){ float f=floor(vFr),k=vFr-f; vec2 u0=cellUv(vU,f,vV),u1=cellUv(vU,mi
     const c = this.dcam, s = U.uSun.value; const b = Math.min(16, Math.hypot(tr.v[0], tr.v[2]) * 1.2), n = Math.hypot(tr.v[0], tr.v[2]) + .01, cx = tr.p[0] - tr.v[0] / n * b, cz = tr.p[2] - tr.v[2] / n * b, cy = tr.p[1] + 1; c.position.set(cx + s.x * 50, cy + s.y * 50, cz + s.z * 50); c.up.set(0, 1, 0); c.lookAt(cx, cy, cz); c.updateMatrixWorld(); c.updateProjectionMatrix();
     // xy to 0..1, z in units of 6 m along the light, measured away from the sun
     const m = U.uDomM.value; m.multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse); const e = m.elements, v = c.matrixWorldInverse.elements; for (let i = 0; i < 4; i++) { e[i * 4] = e[i * 4] * .5 + (i === 3 ? .5 : 0); e[i * 4 + 1] = e[i * 4 + 1] * .5 + (i === 3 ? .5 : 0); e[i * 4 + 2] = -(v[i * 4 + 2] + (i === 3 ? 50 : 0)) / 6; }
-    const o = U.tDom.value; U.tDom.value = this.blank; this.mesh.material = this.dmat; r.setRenderTarget(this.dom); r.setClearColor(0, 0); r.clear(); r.render(this.scene, c); this.mesh.material = this.mat; U.tDom.value = this.dom.texture;
+    const o = U.tDom.value; U.tDom.value = this.blank; this.mesh.material = this.dmat; r.setRenderTarget(this.dom); r.setClearColor(0, 0); r.clear(); this.cast?.(true); r.render(this.scene, c); this.cast?.(false); this.mesh.material = this.mat; U.tDom.value = this.dom.texture;
   }
 }
