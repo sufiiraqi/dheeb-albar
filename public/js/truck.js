@@ -1,5 +1,5 @@
 import * as THREE from './three.module.min.js';
-import { COMMON, mat } from './glsl.js';
+import { COMMON, mat, PC } from './glsl.js';
 
 export const FIELD = /* glsl */`
 #ifdef FIELD_ON
@@ -157,7 +157,7 @@ void main(){
   float by=bay(vW),br=by<1.?bayR(by,R):1.; vec3 c=dif*(uSunC*nl*sh+ambient(N)*ao*by*mix(1.,.8,1.-vAo)+lamp(vW,N)*(uPart>.5?.3:.18)*step(.02,uMz.w));
   float so=clamp(ao*1.25-.1,0.,1.)*mix(1.,smoothstep(-.35,.1,R.y)*.65+.35,.8);
   c+=(uSunC*sh*ggx(N,V,uSun,max(ro,.12))*F+envL(R,ro*6.)*F*so*br*(1.-ro*.35));
-  if(clear>0.){ float fc=(.04+.96*pow(1.-nv,5.))*clear; fc=mix(fc,(.045+.955*pow(1.-nv,4.5))*clear,m==1?1.:gl); c=c*(1.-fc)+envL(R,.6)*fc*so*br+uSunC*sh*ggx(N,V,uSun,.14)*fc*.8; }
+  if(clear>0.){ float fc=(${PC ? '.056' : '.04'}+.95*pow(1.-nv,5.))*clear; fc=mix(fc,(.045+.955*pow(1.-nv,4.5))*clear,m==1?1.:gl); c=c*(1.-fc)+envL(R,${PC ? '.2' : '.6'})*fc*so*br+uSunC*sh*ggx(N,V,uSun,.14)*fc*.8; }
   c+=emi; c=mix(c+inner*see,inner,hole);
   gl_FragColor=vec4(air(c,vW),vZ);
 }`;

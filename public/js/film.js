@@ -4,7 +4,7 @@ import * as THREE from './three.module.min.js';
 import { U, COMMON, mat } from './glsl.js';
 const R0 = Math.random, cl = (x, a, b) => x < a ? a : x > b ? b : x, TW = 960, TH = 1024, NT = 20, NM = 10, NL = 9, NB = 72, NE = 120, NT_ = 54, NP = 26;
 // how each one is seen: brightness of its body on film, how far it keeps its own colour, how much of it is fire
-const LOOK = { 1: { ref: .34, keep: .12, fire: 0 }, 2: { ref: .15, keep: .62, fire: 0 }, 3: { ref: .33, keep: .34, fire: 0 }, 4: { ref: .175, keep: .80, fire: 1 }, 5: { ref: .42, keep: 1, fire: 1 } };
+const LOOK = { 1: { ref: .34, keep: .02, fire: 0 }, 2: { ref: .15, keep: .22, fire: 0 }, 3: { ref: .33, keep: .10, fire: 0 }, 4: { ref: .165, keep: .16, fire: 1 }, 5: { ref: .42, keep: .96, fire: 1 } };
 const WORK = `let B={};onmessage=async e=>{const m=e.data;if(m.b){B[m.c]=m.b;return}try{const b=await createImageBitmap(new Blob([new Uint8Array(B[m.c],m.o,m.n)],{type:'image/webp'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});postMessage({i:m.i,b},[b])}catch(x){postMessage({i:m.i})}}`;
 export class Film {
   constructor({ gl, cam, world, wind, dust }) {
@@ -15,15 +15,20 @@ export class Film {
     // which bulges out as far as the cloud is thick there; so it has a front, flanks that come into view as you walk round it, and a round foot on the ground
     const BX = new THREE.BoxGeometry(1, 1, 1); BX.translate(.5, .5, .5);
     for (let i = 0; i < NM; i++) {
-      const u = { tScene: this.tD, uRes: this.uRes, uX: this.uX, tA: V(null), tB: V(null), tG: V(null), uA: V4(), uB: V4(), uSa: { value: new THREE.Vector2() }, uSb: { value: new THREE.Vector2() }, uGa: V4(), uGb: V4(), uM3: { value: new THREE.Matrix3() }, uO: V3(), uB0: V3(), uB1: V3(), uC: V4(), uK: V4(), uL: V4(), uT: V4(), uF: V4(), uSl: V4() };
+      const u = { tScene: this.tD, uRes: this.uRes, uX: this.uX, tA: V(null), tB: V(null), tG: V(null), uA: V4(), uB: V4(), uSa: { value: new THREE.Vector2() }, uSb: { value: new THREE.Vector2() }, uGa: V4(), uGb: V4(), uM3: { value: new THREE.Matrix3() }, uO: V3(), uB0: V3(), uB1: V3(), uC: V4(), uK: V4(), uL: V4(), uT: V4(), uF: V4(), uSl: V4(), uN: V4(), uSo: V3() };
       const m = new THREE.Mesh(BX, mat({ ...blend, side: THREE.BackSide, uniforms: u, vertexShader: /* glsl */`uniform vec3 uO,uB0,uB1; uniform mat3 uM3; varying vec3 vW; varying float vZ; void main(){ vec3 w=uO+uM3*mix(uB0,uB1,position); vW=w; vec4 v=viewMatrix*vec4(w,1.); vZ=-v.z; gl_Position=projectionMatrix*v; }`,
-        fragmentShader: COMMON + /* glsl */`uniform sampler2D tScene,tA,tB,tG; uniform vec2 uRes,uSa,uSb; uniform vec4 uA,uB,uGa,uGb,uC,uK,uL,uT,uF,uSl; uniform vec3 uO; uniform mat3 uM3; uniform float uX,uPx; varying vec3 vW; varying float vZ;
-// uA,uB where the two pictures sit on the big sheet; uSa,uSb their size inside the texture; uGa,uGb their maps; uC middle, ground, metres per dot, mirror; uK share between the two, flow a, wear, seen; uL brightness, own colour, fire, half width; uT lean, -, height, thickness (metres); uSl how the land slopes
+        fragmentShader: COMMON + /* glsl */`uniform sampler2D tScene,tA,tB,tG; uniform vec2 uRes,uSa,uSb; uniform vec4 uA,uB,uGa,uGb,uC,uK,uL,uT,uF,uSl,uN; uniform vec3 uSo; uniform vec3 uO; uniform mat3 uM3; uniform float uX,uPx; varying vec3 vW; varying float vZ;
+// uA,uB where the two pictures sit on the big sheet; uSa,uSb their size inside the texture; uGa,uGb their maps; uC middle, ground, metres per dot, mirror; uK share between the two, flow a, wear, seen; uL brightness, own colour, fire, half width; uT lean, how far it is bent out of its mould, height, thickness (metres); uSl how the land slopes; uF.w how wide for its height;
+// uN hanging in the air: how soft its foot is, how much of it has melted away, its own number, from which end it melts; uSo the colour of the earth it stands on
 vec3 gm(vec2 q,vec4 g,float s){ q=clamp(q,vec2(.5/64.),vec2(1.-.5/64.)); return textureLod(tG,g.xy+(q+vec2(s,0.))*g.zw,0.).rgb; }
 vec3 pic(sampler2D t,vec2 q,vec2 s,float l){ vec2 e=vec2(2.5*exp2(l))/vec2(${TW}.,${TH}.); return textureLod(t,clamp(q*s,e,max(s-e,e)),l).rgb; }
 float lie(vec2 o){ return (uSl.x*o.x+uSl.y*o.y); }
 // from the front it is exactly the picture that was taken: a point that bulges out lies on the line from the lens to its place in that picture
-vec2 px(vec3 o){ o.xy=uF.xy+(o.xy-uF.xy)*uF.z/max(uF.z-max(o.z,0.),uF.z*.2); float y=max(o.y-lie(o.xz)*exp(-max(o.y,0.)/(uT.z*.3)),0.); return vec2((o.x-uT.x*pow(min(y/uT.z,1.5),1.4))*uC.w/uC.z+uC.x,uC.y-y/uC.z); }
+float wv(float x){ x=fract(x)-.5; return x*(1.-2.*abs(x))*8.; }
+vec2 px(vec3 o){ o.xy=uF.xy+(o.xy-uF.xy)*uF.z/max(uF.z-max(o.z,0.),uF.z*.2); float y=max(o.y-lie(o.xz)*exp(-max(o.y,0.)/(uT.z*.3)),0.);
+  float R=uL.w*uC.z,k=min(y/uT.z,1.4),u=o.x/(R*uF.w); // no two of them swell alike
+  float x=o.x/uF.w+(wv(k*.62+uN.z*3.1+u*.13)*k*1.3+wv(k*1.7+uN.z*7.7)*k*.45)*R*uT.y; y+=(wv(u*.55+uN.z*5.3)*.55+wv(u*1.35+uN.z*2.3)*.30)*uT.z*uT.y*smoothstep(0.,.7,k);
+  return vec2((x-uT.x*pow(min(y/uT.z,1.5),1.4))*uC.w/uC.z+uC.x,uC.y-max(y,0.)/uC.z); }
 float th2(vec2 p){ vec2 a=(p-uA.xy)/uA.zw,b=(p-uB.xy)/uB.zw; return mix(gm(a,uGa,1.).r,gm(b,uGb,1.).r,uK.x)*(1.+.4*exp(-(uC.y-p.y)*uC.z/(uT.z*.13)))/1.4; }
 void main(){
   float TT=uT.w*1.4; vec3 dw=normalize(vW-uCam), ro=(uCam-uO)*uM3, rd=dw*uM3; float zv=vZ/distance(vW,uCam); rd.z=min(rd.z,-.05);
@@ -40,23 +45,28 @@ void main(){
   float ta=gm(qa,uGa,1.).r, tb=gm(qb,uGb,1.).r, th=mix(ta,tb,f);
   float al=mix(aa,ab,f); al=mix(al,smoothstep(0.,.66,al),.85*smoothstep(.14,.42,th)); vec3 c=mix(a,b,f); if(al<.006) discard; vec3 s=c/max(raw,.03); // thin smoke is as light as thick smoke, there is only less of it: no dark line round the edge
   // no straight line where it leaves the ground
-  { float q=y/uT.z, r=textureLod(tNoise,vec2(p.x/uL.w*.21+uGa.x*3.1,uK.z+.3),0.).g; al*=smoothstep(-.012,.045,q-(r-.35)*.05); }
+  if(uN.x<=0.){ float q=y/uT.z, r=textureLod(tNoise,vec2(p.x/uL.w*.21+uGa.x*3.1,uK.z+.3),0.).g; al*=smoothstep(-.012,.045,q-(r-.35)*.05); }
+  else { // it came apart high up: what is under it comes down with the pieces, and from the top it melts away
+    float q=y/uT.z, r=textureLod(tNoise,(wp.xy+wp.zz*.6)/uT.z*.15+uN.zz,0.).r*.6+textureLod(tNoise,(wp.xy+wp.zz*.6)/uT.z*.5+uN.z*3.,0.).g*.4; al*=smoothstep(0.,uN.x,q+(r-.5)*uN.x*1.2); if(uN.y>0.){ float L=mix(1.55,-.15,uN.y); float k=smoothstep(L-.60,L+.10,(uN.w>.5?1.-q:q)+(r-.45)*1.1); al=clamp((al-k)/(1.02-k),0.,1.)*(1.-k*k); } }
   // which way its skin faces here
   vec2 e=vec2(1.6/64.,0.); float tx=gm(qa+e,uGa,1.).r-gm(qa-e,uGa,1.).r, ty=gm(qa+e.yx,uGa,1.).r-gm(qa-e.yx,uGa,1.).r;
-  vec3 N=uM3*normalize(vec3(-tx*1.9*uC.w,ty*1.9+.10,.42)); vec3 vd=-dw;
+  float lx,ly; { vec2 g=vec2(uL.w*.030,0.); float w=max(lod,1.6); vec2 a0=(g/uA.zw); lx=dot(pic(tA,qa+a0,uSa,w)-pic(tA,qa-a0,uSa,w),vec3(.4)); ly=dot(pic(tA,qa+a0.yx*uA.z/uA.w,uSa,w)-pic(tA,qa-a0.yx*uA.z/uA.w,uSa,w),vec3(.4)); }
+  vec3 N=uM3*normalize(vec3((-tx*2.5-lx*1.15*(1.-uL.z*.5))*uC.w,ty*2.5+ly*1.15*(1.-uL.z*.5)+.10,.40)); vec3 vd=-dw;
+  // one lobe stands in the light of another: look from here towards the sun and see how much of the cloud is in between
+  float occ=0.; { vec3 ls=uSun*uM3; vec2 d2=vec2(ls.x*uC.w,-ls.y)*uL.w; float zs=ls.z*uL.w*uC.z/(uT.w*1.4); for(int i=1;i<4;i++){ float s=.075*float(i*i)*.55+.03; float h2=gm((p+d2*s-uA.xy)/uA.zw,uGa,1.).r; occ+=max(0.,h2-ta-zs*s-.015); } occ=1.-exp(-occ*5.2); }
   float sz=textureLod(tScene,gl_FragCoord.xy/uRes,0.).a; al*=clamp((sz-t*zv)/(uT.w*.16+.22),0.,1.);
   if(uSl.z>0.) al*=1.-smoothstep(uSl.z*.80,uSl.z,wp.y-uO.y+(textureLod(tNoise,p*.0013,0.).g-.5)*uSl.z*.3);
   // seen from inside there is nothing to see it by: it opens up
   al*=smoothstep(uT.w*.05,uT.w*.45+.5,t);
   // wearing away: the thin goes first
   al=clamp((al-uK.z)/(1.02-uK.z),0.,1.)*uK.w; if(al<.004) discard;
-  if(uL.z>.5){ float yl=smoothstep(.70,.82,s.g/max(s.r,.02))*smoothstep(.45,.62,(s.r-s.b)/max(s.r,.02))*(1.-smoothstep(.70,.92,s.r)); s=mix(s,vec3(.20,.17,.15)*(.6+.6*s.r),yl); float k=smoothstep(.66,.34,(s.r-s.b)/max(s.r,.05))*smoothstep(.30,.50,s.r)*(1.-smoothstep(.80,.95,s.r)); vec3 av=pic(tA,qa,uSa,5.); float hot=smoothstep(.10,.34,av.r-av.b*1.1),ls=dot(s,vec3(.34,.5,.16)),tn=textureLod(tNoise,p*.0021+uGa.xy*.3,0.).r*.6+textureLod(tNoise,p*.0063,0.).g*.5; s=mix(s,mix(ls*vec3(.98,.84,.66)*.86,mix(vec3(.86,.30,.06),vec3(1.,.72,.28),smoothstep(.38,.72,tn))*(.42+.62*ls),hot),k*.94); }
+  if(uL.z>.5){ float yl=smoothstep(.70,.82,s.g/max(s.r,.02))*smoothstep(.45,.62,(s.r-s.b)/max(s.r,.02))*(1.-smoothstep(.70,.92,s.r)); s=mix(s,vec3(.20,.17,.15)*(.6+.6*s.r),yl); float k=smoothstep(.66,.34,(s.r-s.b)/max(s.r,.05))*smoothstep(.30,.50,s.r)*(1.-smoothstep(.80,.95,s.r)); vec3 av=pic(tA,qa,uSa,5.); { float sp=smoothstep(.50,.80,s.b)*(1.-smoothstep(.38,.60,av.r)); s=mix(s,vec3(.19,.155,.13),sp); } float hot=smoothstep(.10,.34,av.r-av.b*1.1),ls=mix(dot(s,vec3(.34,.5,.16)),dot(pic(tA,qa,uSa,3.2),vec3(.34,.5,.16)),.8),tn=textureLod(tNoise,p*.0021+uGa.xy*.3,0.).r*.6+textureLod(tNoise,p*.0063,0.).g*.5; s=mix(s,mix(ls*vec3(.98,.84,.66)*.86,mix(vec3(.86,.30,.06),vec3(1.,.72,.28),smoothstep(.38,.72,tn))*(.42+.62*ls),hot),k*.94); }
   // (the plume of sand inside the flames is sand, not pink)
   vec3 li=pow(max(s,0.),vec3(2.2)); float fi=uL.z*clamp(smoothstep(.08,.30,s.r-s.b*1.10)*smoothstep(.10,.32,s.r)+smoothstep(.70,.88,min(s.r,s.g)),0.,1.); float thn=1.-smoothstep(.10,.34,mix(gm(qa,uGa,1.).r,gm(qb,uGb,1.).r,f)); al=mix(al,min(al,max(c.r,c.g)*1.25),clamp(uL.z*thn*smoothstep(.02,.12,c.r-c.b),0.,1.)); // a thin rim of flame lets the light behind it through
-  float lu=dot(li,vec3(.36,.54,.10)); vec3 own=li/uL.x, sand=mix(vec3(.62,.455,.325),vec3(.70,.55,.41),clamp(lu/uL.x*.7,0.,1.)); vec3 alb=min(mix(sand*lu/uL.x,own*.72,uL.y),vec3(.95));
+  float lu=dot(li,vec3(.36,.54,.10)); vec3 own=li/uL.x, sand=uSo*mix(1.12,1.40,clamp(lu/uL.x*.7,0.,1.)); vec3 alb=min(mix(sand*lu/uL.x,own*.72,uL.y),vec3(.95));
   float nl=dot(N,uSun), sun=textureLod(tSV,wuv(vW.xz),0.).r*cloudShade(vW.xz)*(1.-.38*uStorm), up=clamp(N.y*.5+.5,0.,1.); vec3 am=mix(mix(uAmD,uAmH,.5),uAmU*1.14,up)*1.42; float ph=max(dot(-vd,uSun),0.);
   vec3 glow=pow(max(pic(tA,qa,uSa,5.),0.),vec3(2.2)); glow*=uL.z*smoothstep(.02,.16,glow.r-glow.b*1.2);
-  vec3 col=alb*(uSunC*sun*(.30+.58*clamp(nl*.62+.46,0.,1.)+.55*pow(ph,5.)*(1.-al*.6))+am+vec3(.5,.55,.7)*uFlash*.4+lamp(wp,N)*.5+glow*2.2/uX);
+  vec3 col=alb*(uSunC*sun*((.20+.74*clamp(nl*.72+.38,0.,1.))*(1.-.54*occ)+.55*pow(ph,5.)*(1.-al*.6))+am*(1.16-.30*occ)+vec3(.5,.55,.7)*uFlash*.4+lamp(wp,N)*.5+glow*2.2/uX);
   // on film its fire has just this colour, so undo here what the grade does later, and let the hottest run over
   vec3 em=-log(1.-min(mix(vec3(lu),li,.90)*1.02,vec3(.972)))/uX*1.04*(1.+1.5*smoothstep(.80,1.,s.r)*smoothstep(.62,.95,s.g)); em*=mix(vec3(1.),vec3(1.0,1.24,.55),uNight); col=air(col,wp); em=mix(em,air(em,wp),.5);
   gl_FragColor=vec4(mix(col,em,fi)*al,al); }` })); m.frustumCulled = false; m.visible = false; m.matrixAutoUpdate = false; m.userData.u = m.material.uniforms; this.scene.add(m); this.M.push(m);
@@ -106,16 +116,16 @@ void main(){
   has(...c) { return this.ready && !this.bad && c.every(k => this.C[k]); }
   /* ---------- one explosion ---------- */
   // p where it stands, m metres to a dot of film, rate against its own speed, axis which way is up for it, thick how deep it is, cut the frame it stops at
-  play(c, o) { if (!this.has(c)) return null; if (this.L.length >= NL) { let b = 0; this.L.forEach((q, i) => { if (q.t / q.T > this.L[b].t / this.L[b].T) b = i; }); this.L.splice(b, 1); } const C = this.C[c], F = C.I.f, end = Math.min(o.cut || 1e9, F[F.length - 1]), q = { C, p: [...o.p], m: o.m, r: o.rate || 1, ax: o.axis || [0, 1, 0], fl: o.flip ?? (Math.random() < .5 ? -1 : 1), t: -(o.delay || 0), end, F0: F[0], sl: o.slow ?? (c > 3 ? .30 : .62), ta: o.ta || 1.1, T: 0, wear: o.wear ?? (c > 3 ? .34 : .48), off: o.off || 0, side: o.side || 0, lean: 0, dk: o.dark || 1, k: 0, tk: o.thick || 1, ceil: o.ceil || 0, air: !!o.air }; { let a = 0, b = 90; for (let i = 0; i < 26; i++) { const t = (a + b) / 2; this.run(q, t) < end ? a = t : b = t; } q.T = b; } this.L.push(q); this.on = true; for (let k = 0; k < 3; k++) this.want(c, k); return q; }
+  play(c, o) { if (!this.has(c)) return null; if (this.L.length >= NL) { let b = 0; this.L.forEach((q, i) => { if (q.t / q.T > this.L[b].t / this.L[b].T) b = i; }); this.L.splice(b, 1); } const C = this.C[c], F = C.I.f, end = Math.min(o.cut || 1e9, F[F.length - 1]), q = { C, p: [...o.p], m: o.m, r: o.rate || 1, ax: o.axis || [0, 1, 0], fl: o.flip ?? (Math.random() < .5 ? -1 : 1), t: -(o.delay || 0), end, F0: F[0], sl: o.slow ?? (c > 3 ? .30 : .62), ta: o.ta || 1.1, T: 0, wear: o.wear ?? (c > 3 ? .34 : .48), off: o.off || 0, side: o.side || 0, lean: 0, dk: o.dark || 1, k: 0, tk: o.thick || 1, ceil: o.ceil || 0, air: !!o.air, asp: o.asp || 1, bend: o.bend ?? 0, seed: o.seed ?? Math.random(), soft: o.soft || 0, drop: o.drop || 0, melt: o.melt || 0, soil: o.soil || this.world.soil(o.p[0], o.p[2]), keep: o.keep }; { let a = 0, b = 90; for (let i = 0; i < 26; i++) { const t = (a + b) / 2; this.run(q, t) < end ? a = t : b = t; } q.T = b; } this.L.push(q); this.on = true; for (let k = 0; k < 3; k++) this.want(c, k); return q; }
   // which frame it is at: quick at first, then slower and slower, the way dust hangs in the air
   run(q, t) { return q.F0 + 60 * q.r * (t * (1 - q.sl) + q.sl * q.ta * (1 - Math.exp(-t / q.ta))); }
   update(dt) {
-    this.on = this.L.length + this.blaze.length + this.ember.length + this.trails.length > 0; if (!this.L.length && !this.wait.size) return; this.now = (this.now || 0) + dt; let up = 0; for (const [i, j] of this.wait) if (j.b && up < 2) { this.wait.delete(i); this.put(j.key, j.b, this.C[j.c].I.k[j.k]); up++; }
+    if (!this.L.length) for (const b of U.uBlB.value) b.w = 0; this.on = this.L.length + this.blaze.length + this.ember.length + this.trails.length > 0; if (!this.L.length && !this.wait.size) return; this.now = (this.now || 0) + dt; let up = 0; for (const [i, j] of this.wait) if (j.b && up < 2) { this.wait.delete(i); this.put(j.key, j.b, this.C[j.c].I.k[j.k]); up++; }
     for (let i = this.L.length; i--;) { const q = this.L[i], F = q.C.I.f, n = F.length; q.t += dt; if (q.t >= q.T) { this.L.splice(i, 1); continue; } const f = this.run(q, Math.max(0, q.t)); let k = q.k; while (k < n - 2 && F[k + 1] <= f) k++; q.k = k; q.f = f; const ah = Math.min(5, 2 + Math.ceil(q.r * 60 * .13 / Math.max(1, F[k + 1] - F[k]))); for (let e = 0; e <= ah && k + e < n; e++) { this.want(q.C.id, k + e); const s = this.at.get(q.C.id * 1000 + k + e); if (s) s.use = this.now + .05 * (6 - e); } }
   }
   // stand every one of them up facing the camera, far ones first
   pack(ex, cam = this.cam) {
-    const c = cam.position, E = this.uX.value = ex, v = new THREE.Vector3(), Z = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), w = this.wind, P = this.L.filter(q => q.t >= 0).map(q => { v.set(c.x - q.p[0], c.y - q.p[1], c.z - q.p[2]); const d = v.length(); return { q, d: d - q.off }; }).sort((a, b) => b.d - a.d); void E; let n = 0, best = 0; this.front.a = 0; for (const s of this.S) s.userData.on = false;
+    const c = cam.position, E = this.uX.value = ex, v = new THREE.Vector3(), Z = new THREE.Vector3(), X = new THREE.Vector3(), Y = new THREE.Vector3(), w = this.wind, P = this.L.filter(q => q.t >= 0).map(q => { v.set(c.x - q.p[0], c.y - q.p[1], c.z - q.p[2]); const d = v.length(); return { q, d: d - q.off }; }).sort((a, b) => b.d - a.d); void E; let n = 0, best = 0; this.front.a = 0; for (const s of this.S) s.userData.on = false; const SH = [];
     for (const { q } of P) {
       const C = q.C, I = C.I, F = I.f, id = C.id * 1000; let a = q.k, b = Math.min(q.k + 1, F.length - 1), f = cl((q.f - F[a]) / Math.max(1, F[b] - F[a]), 0, 1); let sa = this.at.get(id + a), sb = this.at.get(id + b); if (!sa) { for (let k = a - 1; k >= Math.max(0, a - 6) && !sa; k--) if ((sa = this.at.get(id + k))) a = k; if (!sa && sb) { sa = sb; a = b; } } if (!sa) continue; if (!sb) { for (let k = b + 1; k <= b + 3 && !sb; k++) if ((sb = this.at.get(id + k))) b = k; if (sb && b > a + 1) f = cl((q.f - F[a]) / (F[b] - F[a]), 0, 1); } if (!sb || b === a) { sb = sa; b = a; f = 0; }
       const A = I.k[a], B = I.k[b], flow = b === a + 1 ? A[8] : 0, x0 = Math.min(A[4], B[4]), x1 = Math.max(A[4] + A[6], B[4] + B[6]), y0 = Math.min(A[5], B[5]), hw = (x1 - x0) / 2, H = I.gy - y0, R = hw * q.m, HM = H * q.m, life = q.t / q.T, wear = cl((life - (1 - q.wear)) / q.wear, 0, 1), th = Math.min(R * .32, HM * .30) * q.tk;
@@ -124,15 +134,16 @@ void main(){
       const near = Math.hypot(hd, c.y - q.p[1] - HM * .3), el = Math.atan2(c.y - q.p[1], hd), back = Math.max(0, el - .38), W = this.world; if (q.sl === undefined || !q.g) { const e = Math.max(1.5, C.wide * q.m * .30), h = (x, z) => W.height0?.(x, z) ?? W.height(x, z), [px, py, pz] = q.p; q.g = q.air ? [0, 0] : [cl((h(px + e, pz) - h(px - e, pz)) / (2 * e), -.5, .5), cl((h(px, pz + e) - h(px, pz - e)) / (2 * e), -.5, .5)]; void py; }
       const g = k => [(k % 8) * 2 * C.G * C.W, (k >> 3) * C.G * C.H, C.G * C.W, C.G * C.H], ga = g(a), gb = g(b); let u = null;
       {
-        const m = this.M[n++]; if (!m) break; u = m.userData.u; const fl = q.fl; Z.set(Math.sin(an), 0, Math.cos(an)); Y.set(q.ax[0], q.ax[1], q.ax[2]).normalize(); Z.addScaledVector(Y, -Y.dot(Z)).normalize(); if (back > 0) { v.copy(Y).multiplyScalar(Math.cos(back)).addScaledVector(Z, -Math.sin(back)); Z.multiplyScalar(Math.cos(back)).addScaledVector(Y, Math.sin(back)); Y.copy(v); } X.crossVectors(Y, Z).normalize();
-        const lean = cl((w.x * X.x + w.z * X.z) * q.t * .20, -HM * .13, HM * .13), pad = Math.abs(lean) + .1; q.lean = lean; u.uM3.value.set(X.x, Y.x, Z.x, X.y, Y.y, Z.y, X.z, Y.z, Z.z); u.uO.value.set(q.p[0] + X.x * q.side + Z.x * q.off, q.p[1], q.p[2] + X.z * q.side + Z.z * q.off);
-        const xa = (x0 - C.cx) * q.m * fl, xb = (x1 - C.cx) * q.m * fl, sl = Math.abs(q.g[0]) + Math.abs(q.g[1]); u.uB0.value.set(Math.min(xa, xb) - pad, -HM * .05 - sl * R * 1.2, -.02); u.uB1.value.set(Math.max(xa, xb) + pad, HM * 1.01 + sl * R * .5, th * 1.42);
+        const m = this.M[n++]; if (!m) break; u = m.userData.u; const fl = q.fl; Z.set(Math.sin(an), 0, Math.cos(an)); Y.set(q.ax[0], q.ax[1], q.ax[2]).normalize(); Z.addScaledVector(Y, -Y.dot(Z)).normalize(); if (back > 0 && Y.y > -.2) { v.copy(Y).multiplyScalar(Math.cos(back)).addScaledVector(Z, -Math.sin(back)); Z.multiplyScalar(Math.cos(back)).addScaledVector(Y, Math.sin(back)); Y.copy(v); } X.crossVectors(Y, Z).normalize();
+        const dn = Y.y < -.4, gone = q.melt ? cl((life - q.melt) / (.98 - q.melt), 0, 1) ** 1.2 : 0, RA = R * q.asp; q.gone = gone; q.sink = q.drop ? dn ? Math.min(Math.max(0, q.drop - HM * .85), 4.9 * Math.max(0, q.t - .10) ** 2 * .7) : q.drop * cl((q.t - .15) / 1.5, 0, 1) ** 2 * (3 - 2 * cl((q.t - .15) / 1.5, 0, 1)) : 0; const lean = cl((w.x * X.x + w.z * X.z) * q.t * .20, -HM * .13, HM * .13), pad = Math.abs(lean) + .1 + RA * q.bend * 1.2; q.lean = lean; u.uM3.value.set(X.x, Y.x, Z.x, X.y, Y.y, Z.y, X.z, Y.z, Z.z); u.uO.value.set(q.p[0] + X.x * q.side + Z.x * q.off, q.p[1] - q.sink, q.p[2] + X.z * q.side + Z.z * q.off);
+        const xa = (x0 - C.cx) * q.m * fl * q.asp, xb = (x1 - C.cx) * q.m * fl * q.asp, sl = Math.abs(q.g[0]) + Math.abs(q.g[1]); u.uB0.value.set(Math.min(xa, xb) - pad, -HM * .05 - sl * R * 1.2, -.02); u.uB1.value.set(Math.max(xa, xb) + pad, HM * (1.01 + q.bend * .8) + sl * R * .5, th * 1.42);
         u.tA.value = sa.t; u.tB.value = sb.t; u.tG.value = C.g; u.uA.value.set(A[4], A[5], A[6], A[7]); u.uB.value.set(B[4], B[5], B[6], B[7]); u.uSa.value.set(sa.w, sa.h); u.uSb.value.set(sb.w, sb.h); u.uGa.value.set(...ga); u.uGb.value.set(...gb); u.uC.value.set(C.cx, I.gy, q.m, fl); u.uSl.value.set(q.g[0] * X.x + q.g[1] * X.z, q.g[0] * Z.x + q.g[1] * Z.z, q.ceil || 0, 0);
-        u.uK.value.set(f, flow, wear * .92, 1 - wear ** 3); u.uL.value.set(C.look.ref / q.dk, C.look.keep, C.look.fire, hw); u.uT.value.set(lean, 0, HM, th); u.uF.value.set(0, Math.min(Math.max(.3, c.y - q.p[1]), hd * .16), Math.max(hd, th * 3.4), 0); m.visible = true;
+        u.uK.value.set(f, flow, wear * .92, 1 - wear ** 3); u.uL.value.set(C.look.ref / q.dk, q.keep ?? C.look.keep, C.look.fire, hw); u.uN.value.set(q.soft, gone, q.seed, dn ? 1 : 0); u.uSo.value.set(...q.soil); u.uT.value.set(lean, q.bend, HM, th); u.uF.value.set(0, Math.min(Math.max(.3, dn ? q.p[1] - c.y : c.y - q.p[1]), hd * .16), Math.max(hd, th * 3.4), q.asp); m.visible = true;
       } if (!u) break;
       const big = R * H * q.m / (near * near + 1); if (big > best) { best = big; this.front.z = Math.max(.1, near); this.front.r = th * 1.3; this.front.a = 1; }
-      const s = this.S.find(e => !e.userData.on); if (s) { const k = s.userData.u, S = U.uSun.value; Z.set(S.x, 0, S.z).normalize(); X.set(Z.z, 0, -Z.x); s.userData.on = true; k.tG.value = C.g; k.uA.value.copy(u.uA.value); k.uGa.value.copy(u.uGa.value); k.uC.value.set(C.cx, I.gy, q.m, 1); k.uO.value.set(...q.p); k.uR.value.copy(X).multiplyScalar(q.fl); k.uY.value.set(0, 1, 0); k.uK.value.set(1.5 * (1 - wear), 0, 0, 0); }
+      { const up = HM * (1 - q.gone * .75), dn = 0, r = Math.max(.3, Math.min(R * q.asp * .74, HM * 1.2)), h = (up + dn) * .5; SH.push({ w: R * HM / (near + 12), x: u.uO.value.x + Y.x * (up - dn) * .5, y: u.uO.value.y + (up - dn) * .48, z: u.uO.value.z + Y.z * (up - dn) * .5, r, k: h * 1.02 / r, s: .80 * (1 - wear) * cl(q.t * 5, 0, 1) * (1 - (q.gone || 0) * .6), a: q.seed }); }
     }
+    SH.sort((a, b) => b.w - a.w); for (let i = 0; i < 3; i++) { const e = SH[i], a = U.uBlA.value[i], b = U.uBlB.value[i]; if (e) { a.set(e.x, e.y, e.z, e.r); b.set(e.k, e.a, e.a * 7.3 % 1, e.s); } else b.w = 0; }
     for (let i = n; i < NM; i++) this.M[i].visible = false; return n + this.flames() + this.embers() + this.smoke();
   }
   // x, y, z where it stands, w how wide, k how strong, h how tall against its width, sd which moment of the loop
@@ -147,5 +158,5 @@ void main(){
   spark(p, d, w, h) { if (this.ember.length < NE) this.ember.push([p[0], p[1], p[2], w, d[0], d[1], d[2], h]); }
   embers() { const B = this.ember, n = B.length, A = this.eA.array, E = this.eB.array; this.E.visible = n > 0; if (!n) return 0; B.forEach((q, i) => { for (let j = 0; j < 4; j++) { A[i * 4 + j] = q[j]; E[i * 4 + j] = q[4 + j]; } }); this.E.geometry.instanceCount = n; this.eA.needsUpdate = this.eB.needsUpdate = true; return n; }
   flames() { const c = this.cam.position, B = this.blaze, n = B.length, A = this.bA.array, E = this.bB.array, d = q => (q[0] - c.x) ** 2 + (q[2] - c.z) ** 2; this.Z.visible = n > 0 && !!this.tB.value; if (!n) return 0; B.sort((a, b) => d(b) - d(a)); B.forEach((q, i) => { for (let j = 0; j < 4; j++) { A[i * 4 + j] = q[j]; E[i * 4 + j] = q[4 + j]; } }); this.Z.geometry.instanceCount = n; this.bA.needsUpdate = this.bB.needsUpdate = true; return n; }
-  clear() { this.L.length = this.trails.length = 0; }
+  clear() { for (const b of U.uBlB.value) b.w = 0; this.L.length = this.trails.length = 0; }
 }

@@ -1,6 +1,8 @@
 // Shared shader code: light, shadow, dust shadow, air.
 import * as THREE from './three.module.min.js';
 
+// a computer with a mouse can carry far more than a phone: finer shadows, more ground, more of everything
+export const PC = (() => { try { const s = location.search; if (/[?&]pc=1/.test(s)) return true; if (/[?&]pc=0/.test(s)) return false; return matchMedia('(hover: hover) and (pointer: fine)').matches && !/iPhone|iPad|Android/.test(navigator.userAgent); } catch { return false; } })();
 export const U = {               // uniforms shared by every material
   uSun: { value: new THREE.Vector3(-.85, .27, .45).normalize() },
   uSunC: { value: new THREE.Vector3(1.26, .765, .42).multiplyScalar(1.5) },
@@ -12,19 +14,20 @@ export const U = {               // uniforms shared by every material
   uZoom: { value: 1 }, uPx: { value: .001 }, uShW: { value: 0 }, uMz: { value: new THREE.Vector4() }, uBay: { value: new THREE.Vector4(1e6, 1e6, 0, 1) }, uBayY: { value: 0 }, uGust: { value: 0 }, uSalt: { value: 0 }, uSal: { value: new THREE.Vector4() }, uSalD: { value: new THREE.Vector3(0, 1, 0) }, uStorm: { value: 0 }, uTruck: { value: new THREE.Vector4(0, 0, 0, 0) }, uTruckF: { value: new THREE.Vector2(0, 1) },
   uFoc: { value: new THREE.Vector4() },   // whoever is being played: the machine or the man on foot (w: 1 on foot)
   // time of day and weather, all driven from weather.js
-  tSV: { value: null }, uSunT: { value: new THREE.Vector3(-.85, .27, .45).normalize() }, uAmU: { value: new THREE.Vector3(.158, .148, .163) }, uAmH: { value: new THREE.Vector3(.142, .114, .102) }, uAmD: { value: new THREE.Vector3(.09, .06, .041) }, uAmS: { value: new THREE.Vector3(.06, .038, .021) },
+  tCl: { value: null }, uClR: { value: new THREE.Vector2(1, 1) }, tSV: { value: null }, uSunT: { value: new THREE.Vector3(-.85, .27, .45).normalize() }, uAmU: { value: new THREE.Vector3(.158, .148, .163) }, uAmH: { value: new THREE.Vector3(.142, .114, .102) }, uAmD: { value: new THREE.Vector3(.09, .06, .041) }, uAmS: { value: new THREE.Vector3(.06, .038, .021) },
   uFogC: { value: new THREE.Vector3(.225, .196, .186) }, uFogS: { value: new THREE.Vector3(.52, .36, .235) }, uFogD: { value: 1 }, uZen: { value: new THREE.Vector3() }, uHor: { value: new THREE.Vector3() }, uGlow: { value: new THREE.Vector3() }, uLit: { value: new THREE.Vector3() }, uDrk: { value: new THREE.Vector3() },
   uCrat: { value: Array.from({ length: 8 }, () => new THREE.Vector4(1e6, 1e6, 1, 0)) }, uCrN: { value: 0 },
-  uCld: { value: new THREE.Vector4(.3, 1, .42, .3) }, uNight: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 },
+  uCld: { value: new THREE.Vector4(.3, 1, .42, .3) }, uNight: { value: 0 }, uBlA: { value: [0, 1, 2].map(() => new THREE.Vector4(0, 0, 0, 1)) }, uBlB: { value: [0, 1, 2].map(() => new THREE.Vector4(1, 0, 0, 0)) }, uSoil: { value: new THREE.Vector3(.58, .43, .29) }, uWet: { value: 0 }, uRain: { value: 0 }, uFlash: { value: 0 },
   uHL: { value: new THREE.Vector4(0, 0, 0, 0) }, uHLd: { value: new THREE.Vector3(0, 0, 1) }, uHLu: { value: new THREE.Vector3(0, 1, 0) }, uTL: { value: new THREE.Vector4(0, 0, 0, 0) }
 };
 
-export const COMMON = /* glsl */`
+export const COMMON = (PC ? '\n#define PCX\n' : '') + /* glsl */`
 #define PI 3.14159265
 uniform float uZoom; uniform vec3 uSun,uSunT,uSunC,uCam,uAmU,uAmH,uAmD,uAmS,uFogC,uFogS,uZen,uHor,uGlow,uLit,uDrk,uHLd,uHLu; uniform float uTime,uGust,uStorm,uFogD,uNight,uWet,uRain,uFlash;
 uniform vec4 uCld,uHL,uTL,uMz,uBay; uniform float uBayY; // uCld: cover, thickness, darkest cloud shadow, where cloud shadow begins
 uniform sampler2D tNoise,tEnv,tMask,tNrm,tDom,tSV,tShD; uniform sampler2DShadow tShadow;
 uniform mat4 uShM,uShF,uDomM; uniform vec4 uShK; uniform vec2 uWindOff,uWindV,uCloudOff; uniform vec4 uTruck,uFoc; uniform vec2 uTruckF;
+uniform vec4 uBlA[3],uBlB[3];
 const float WS=4096.;
 vec2 wuv(vec2 p){return p/WS+.5+.5/1024.;}
 float sq(float x){return x*x;}
@@ -58,14 +61,16 @@ float sunShadow(vec3 wp,vec3 N,float rnd,float spread){
   float r=spread,a=rnd*6.283,sum=0.,edge=1.; vec2 c=vec2(s.x,s.y*.5+.5),k=vec2(1.,uShK.y)/2048.;
 #if SHTAPS>4
   // the further the thing that casts it, the softer the edge
-  { float z=s.z-.0011,g=0.,n=0.; for(int i=0;i<6;i++){float b=a*1.7+float(i)*2.39996;float q=zOf(c+vec2(cos(b),sin(b))*(1.2+1.55*float(i))*k);if(q<z){g+=z-q;n+=1.;}} if(n>0.) r=clamp(g/n*uShK.x,1.25,7.); if(n<.5){edge=0.;sum=float(SHTAPS);} else if(n>5.5){edge=0.;} } // open ground and deep shade need no further looking
+  { float z=s.z-.0011,g=0.,n=0.; for(int i=0;i<6;i++){float b=a*1.7+float(i)*2.39996;float q=zOf(c+vec2(cos(b),sin(b))*(1.2+1.55*float(i))*k);if(q<z){g+=z-q;n+=1.;}} if(n>0.) r=clamp(g/n*uShK.x,SHMIN,8.); if(n<.5){edge=0.;sum=float(SHTAPS);} else if(n>5.5){edge=0.;} } // open ground and deep shade need no further looking
 
 #endif
   if(edge>.5) for(int i=0;i<SHTAPS;i++){float t=(float(i)+.5)/float(SHTAPS);float b=a+float(i)*2.39996;sum+=texture(tShadow,vec3(clamp(c+vec2(cos(b),sin(b))*sqrt(t)*r*k,vec2(.001,.5005),vec2(.999)),s.z-.0006));}
   sum/=float(SHTAPS); float m=smoothstep(.43,.49,ed); return m>0.?mix(sum,shFar(wp,N,rnd),m):sum;
 }
+// the shade of a great cloud standing over the land: each one a rounded body between the sun and this point, ragged at the rim
+float blShade(vec3 wp){ float s=1.; for(int i=0;i<3;i++){ vec4 b=uBlB[i]; if(b.w<.01) break; vec4 a=uBlA[i]; vec3 m=a.xyz-wp,d=uSun; m.y/=b.x; d.y/=b.x; float dd=dot(d,d),l=dot(m,d)/dd; if(l<=0.) continue; vec3 c=m-d*l; float q=dot(c,c)/(a.w*a.w); if(q>1.9) continue; vec2 g=(wp.xz-uSun.xz*(wp.y/max(uSun.y,.08)))/a.w; float n=textureLod(tNoise,g*.085+b.yz,0.).r*.65+textureLod(tNoise,g*.24+b.zy,0.).g*.35; s*=1.-b.w*smoothstep(1.25,.30,q+(n-.5)*1.5)*smoothstep(0.,.9,l*sqrt(dd)/a.w); } return s; }
 // how much light gets through the dust cloud to this point
-float dustLight(vec3 wp){
+float dustLight1(vec3 wp){
   vec3 s=(uDomM*vec4(wp,1.)).xyz; vec2 e=abs(s.xy-.5); if(max(e.x,e.y)>.49) return 1.;
   vec4 m=textureLod(tDom,s.xy,0.); if(m.x<.004) return 1.;
   float mu=m.y/m.x, sg=sqrt(max(m.z/m.x-mu*mu,0.)+.0025);
@@ -73,6 +78,7 @@ float dustLight(vec3 wp){
   float tau=m.x*f; float edge=smoothstep(.49,.44,max(e.x,e.y));
   return mix(1.,.86*exp(-tau)+.14*exp(-tau*.2),edge);
 }
+float dustLight(vec3 wp){ return uBlB[0].w<.01?dustLight1(wp):dustLight1(wp)*blShade(wp); }
 vec3 airColor(vec3 d){
   float s=max(dot(normalize(vec3(d.x,0.,d.z)+1e-4),normalize(vec3(uSunT.x,0.,uSunT.z))),0.);
   vec3 c=mix(uFogC,uFogS,s*s*s*.85); float l=dot(uFogC,vec3(.33))*5.;
@@ -115,7 +121,7 @@ export const QUALITY = { SHTAPS: 6 };
 export const all = new Set();    // every material, so a quality change can rebuild them
 export function mat(o) {         // material factory
   const u = Object.assign({}, U, o.uniforms || {});
-  const m = new THREE.ShaderMaterial(Object.assign({}, o, { uniforms: u, defines: Object.assign({ SHTAPS: QUALITY.SHTAPS }, o.defines) })); all.add(m); return m;
+  const m = new THREE.ShaderMaterial(Object.assign({}, o, { uniforms: u, defines: Object.assign({ SHTAPS: QUALITY.SHTAPS, SHMIN: PC ? '.75' : '1.25' }, o.defines) })); all.add(m); return m;
 }
 
 // what a thing seen from the sun leaves behind: its depth, for soft edges

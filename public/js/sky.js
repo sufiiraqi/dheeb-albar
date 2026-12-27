@@ -1,6 +1,6 @@
 // The sky at any hour: haze, sun or moon, stars, high cirrus and a deck of cumulus that thickens into rain.
 import * as THREE from './three.module.min.js';
-import { U, COMMON, mat } from './glsl.js';
+import { U, COMMON, PC, mat } from './glsl.js';
 
 export const SKY = /* glsl */`
 vec3 skyBase(vec3 d,float fine){
@@ -43,13 +43,18 @@ vec3 sky(vec3 d,float hq){
 export function makeSky(renderer) {
   const m = mat({
     vertexShader: `varying vec3 vD; void main(){vD=position; vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position*100.,1.); gl_Position=p.xyww;}`,
-    fragmentShader: COMMON + SKY + `varying vec3 vD; void main(){vec3 d=normalize(vD); vec3 c=sky(d,1.); float y=max(d.y,0.); c=mix(c,airColor(d),max(max(exp(-y*26.)*.8,uStorm*.94*exp(-y*1.5)),uRain*.85*exp(-y*3.2))); gl_FragColor=vec4(c,6000.);}`,
+    fragmentShader: COMMON + SKY + `uniform sampler2D tCl; uniform vec2 uClR; varying vec3 vD;
+// the open sky, and over it the clouds that were followed through on their own sheet
+vec3 skyV(vec3 d){ vec3 base=skyBase(d,1.); float cv=uCld.x; vec2 cu=gl_FragCoord.xy*uClR,ce=1./vec2(textureSize(tCl,0)); vec4 k=(textureLod(tCl,cu+ce*vec2(.75,.35),0.)+textureLod(tCl,cu+ce*vec2(-.35,.75),0.)+textureLod(tCl,cu-ce*vec2(.75,.35),0.)+textureLod(tCl,cu+ce*vec2(.35,-.75),0.))*.25; float vis=1.-smoothstep(.55,.95,cv); base+=(uGlow*2.+vec3(4.)*(1.-uNight))*smoothstep(.99990,.99997,dot(d,uSunT))*vis*step(-.02,uSunT.y)*3.*(1.-k.a)*(1.-k.a); vec2 o=uCloudOff*.00042,e=d.xz/(max(d.y,0.)+.16); float s=max(dot(d,uSunT),0.);
+  float w=texture(tNoise,e*.05+o*.2).b; float ci=texture(tNoise,e*mat2(.10,.035,-.012,.020)+o*.3+w*.05).g*texture(tNoise,e*.09+.4).r+(texture(tNoise,e*mat2(.62,.22,-.05,.11)+o+w*.1).b-.5)*.10; base+=(uLit+uGlow*pow(s,4.)*.5)*smoothstep(.22,.55,ci)*.42*(1.-cv)*smoothstep(.02,.2,d.y);
+  return base*(1.-k.a)+k.rgb; }
+void main(){vec3 d=normalize(vD); vec3 c=skyV(d); float y=max(d.y,0.); c=mix(c,airColor(d),max(max(exp(-y*26.)*.8,uStorm*.94*exp(-y*1.5)),uRain*.85*exp(-y*3.2))); gl_FragColor=vec4(c,6000.);}`,
     side: THREE.BackSide, depthWrite: false, depthFunc: THREE.LessEqualDepth
   });
   const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 3), m); mesh.frustumCulled = false; mesh.renderOrder = 50;
 
   // small environment picture for reflections
-  const env = new THREE.WebGLRenderTarget(256, 128, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping });
+  const env = new THREE.WebGLRenderTarget(PC ? 512 : 256, PC ? 256 : 128, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping });
   const em = mat({
     vertexShader: `varying vec2 vU; void main(){vU=uv; gl_Position=vec4(position.xy,0.,1.);}`,
     fragmentShader: COMMON + SKY + `varying vec2 vU; void main(){float a=(vU.x-.5)*2.*PI,t=vU.y*PI; vec3 d=vec3(sin(t)*cos(a),cos(t),sin(t)*sin(a));
