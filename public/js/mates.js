@@ -3,7 +3,7 @@ import * as THREE from './three.module.min.js';
 import { say } from './lang.js';
 import { U } from './glsl.js';
 import { Man } from './man.js';
-import { applyHurt, CARS, ARMS } from './net.js';
+import { applyHurt, CARS, MENU, ARMS } from './net.js';
 const cl = (x, a, b) => x < a ? a : x > b ? b : x, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), still = { step() {}, gunFx() {} };
 export const TONES = [['#58c9b6', [.40, .50, .42]], ['#f0b64a', [.62, .46, .26]], ['#c59af0', [.36, .38, .50]]];
 export class Mates {
@@ -18,7 +18,7 @@ export class Mates {
   // the machine he says he has: the very one if it is out here already, whoever had it last; otherwise a second body like it
   take(m, id, own, kept) {
     if (!id) return null; const key = id + own; if (m.cars[key]) return m.cars[key]; const f = this.fleet; let c = f.list.find(q => q.id === id && (q.own || 0) === own); if (c) { const o = c.mate; if (o) { if (o.car === c && (kept || o.s?.mode === 1 && m.s?.mode !== 1)) return null; delete o.cars[key]; if (o.car === c) o.car = null; } else if (!this.give(c, m, kept)) return null; c.used = true; }
-    else if (!own) return null; else if (this.pool[id]?.length) { c = this.pool[id].pop(); f.list.push(c); } else { if (id !== 'hw' && !f.list.some(q => q.id === id)) return null; if (!(m.want ??= {})[id]) { m.want[id] = true; this.clone(id).then(q => { q.clone = true; const i = f.list.indexOf(q); if (i >= 0) f.list.splice(i, 1); q.model.root.visible = false; (this.pool[id] ??= []).push(q); m.want[id] = false; }).catch(e => { console.warn(e); setTimeout(() => { m.want[id] = false; }, 4000); }); } return null; }
+    else if (!own) return null; else if (this.pool[id]?.length) { c = this.pool[id].pop(); f.list.push(c); } else { if (id !== 'hw' && !MENU.has(id) && !f.list.some(q => q.id === id)) return null; if (!(m.want ??= {})[id]) { m.want[id] = true; this.clone(id).then(q => { q.clone = true; const i = f.list.indexOf(q); if (i >= 0) f.list.splice(i, 1); q.model.root.visible = false; (this.pool[id] ??= []).push(q); m.want[id] = false; }).catch(e => { console.warn(e); setTimeout(() => { m.want[id] = false; }, 4000); }); } return null; }
     c.own = own;
     c.mate = m; c.tr.net = true; c.awake = 3; c.still = false; if (c.hurt === undefined || c.clone && !c.used) c.hurt = ''; m.hurtNew = true; m.ghost = true; if (c.clone && id === 'hw') c.model.uni.uTone.value.set(...TONES[m.col][1]); const S = this.sound, k = () => cl(1.15 - (c.d ?? 99) / 90, .04, 1); c.dmg.sound0 ??= c.dmg.sound; c.dmg.sound = { crash: (n, v) => S.crash(n, v * k()), thump: v => S.thump(v * k()), gunFx: n => (c.d ?? 99) < 25 && S.gunFx(n) }; m.cars[key] = c; return c;
   }
@@ -51,7 +51,7 @@ export class Mates {
   }
   figure(m) { if (!m.man) { let q = this.men?.pop(); if (!q) { q = new Man(this.world, this.dust, still); q.like(this.man); q.uni.uKef.value = 1; q.root.visible = false; this.scene.add(q.root); this.addSwap(q.root); } m.man = q; q.onStep = (sd, k) => this.step(q, sd, k); m.wasOn = false; } return m.man; }
   walk(m, s, dt) {
-    m.foot = !!s.m && s.mode !== 5; if (!m.foot) { if (m.man) m.man.root.visible = false; m.wasOn = false; return; } const q = this.figure(m); if (q.W) { q.W = null; q.wheel = null; q.legs = null; q.noGun = false; q.uni.uCab.value = 0; m.wasOn = false; }
+    m.foot = !!s.m && s.mode !== 5; if (!m.foot) { if (m.man) m.man.root.visible = false; m.wasOn = false; return; } const q = this.figure(m); if (q.W) { q.W = null; q.wheel = null; q.legs = q.feet = null; q.noGun = false; q.uni.uCab.value = 0; m.wasOn = false; }
     const a = s.m; if (s.mode === 4) { if (!q.dead) { for (let i = 0; i < 3; i++) q.p[i] = a.p[i]; q.yaw = a.yaw; q.W = null; q.sit = 0; if (!m.wasOn) { q.gun = a.gun; q.sw = 1; m.wasOn = true; } this.onDrop?.(m); } q.act(dt, 0, 0); q.root.visible = Math.hypot(q.p[0] - this.cam.position.x, q.p[2] - this.cam.position.z) < 420; if (q.root.visible) q.pose(dt); return; } if (q.dead) { q.dead = false; q.rag = null; q.clean(); m.wasOn = false; } for (let i = 0; i < 3; i++) q.p[i] = a.p[i]; const ox = q.v[0], oz = q.v[2]; q.v = [a.v[0], 0, a.v[2]]; q.speed = Math.hypot(a.v[0], a.v[2]); if (!m.wasOn) { q.gy = [0, 0]; q.first = true; q.gun = a.gun; q.sw = 1; q.yaw = a.yaw; q.mv = 0; m.wasOn = true; }
     const yr = wrapA(a.yaw - q.yaw) / Math.max(dt, .008); q.yr += (cl(yr, -9, 9) - q.yr) * Math.min(1, dt * 9); q.yaw = a.yaw; q.look = a.look; q.pit = a.pit; q.sit = a.sit; q.seatY = a.seatY; q.tuck = a.tuck; q.aiming = a.aim; q.crouch = a.cr; q.prone = a.pr; q.air = a.air ? q.air + dt : 0; if (a.gun !== q.gun && q.sw >= 1) q.change(a.gun); if (a.rel && q.rel <= 0 && !m.relOn) { q.ammo[q.gun] = 0; q.reload(); } m.relOn = a.rel; q.act(dt, ox, oz); const d = Math.hypot(q.p[0] - this.cam.position.x, q.p[2] - this.cam.position.z); q.root.visible = d < 420 && a.sit < .97; { const g = d > 26 ? q.body.userData.lo : q.body.userData.hi; if (g && q.body.geometry !== g) q.body.geometry = g; } if (q.root.visible) q.pose(dt);
   }

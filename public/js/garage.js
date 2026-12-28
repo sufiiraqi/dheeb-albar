@@ -3,7 +3,7 @@ import { NAME } from './steel.js';
 import { say, put } from './lang.js';
 import { LOAD } from './man.js';
 const $ = id => document.getElementById(id), R = Math.random, cl = (x, a, b) => x < a ? a : x > b ? b : x;
-export const CARDS = [['hw', 'ذيب', 'بيك أب دبل', 0], ['jml', 'جمل', 'قديم وصبور', 0], ['skhr', 'صخر', 'ثگيل وقوي', 0], ['asf', 'عاصف', 'أسرع وحدة', 0], ['wal', 'وعل', 'خفيف ورشيق', 0], ['hyb', 'هيبة', 'كبير وناعم', 0], ['aqrb', 'عقرب', 'للهجولة', 0], ['hmr', 'همر', 'رشاش ثگيل', 1], ['apc', 'مدرعة', 'مدفع ودرع', 1], ['vbd', 'جيب مفخخ', 'انفجار قوي', 2], ['rig', 'تريلة مفخخة', 'تحفر الأرض', 2]];
+export const CARDS = [['hw', 'ذيب', 'بيك أب دبل', 0], ['jml', 'جمل', 'قديم وصبور', 0], ['skhr', 'صخر', 'ثگيل وقوي', 0], ['asf', 'عاصف', 'أسرع وحدة', 0], ['wal', 'وعل', 'خفيف ورشيق', 0], ['hyb', 'هيبة', 'كبير وناعم', 0], ['aqrb', 'عقرب', 'للهجولة', 0], ['shb', 'شهاب', 'سپورت سريع', 0], ['hmr', 'همر', 'رشاش ثگيل', 1], ['apc', 'مدرعة', 'مدفع ودرع', 1], ['vbd', 'جيب مفخخ', 'انفجار قوي', 2], ['rig', 'تريلة مفخخة', 'تحفر الأرض', 2]];
 export class Garage {
   constructor(o) {
     Object.assign(this, o); this.mine = []; this.pool = {}; this.busy = false; this.kit = { aid: 5, box: 5 }; const L = $('garL');

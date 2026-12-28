@@ -14,8 +14,8 @@ export function machine(s) {
 // contact points and solid boxes of a body
 export function shape(s) {
   if (!s) return { hull: HULL, box: [[.93, -.30 + .70, .55 + .70, -2.75, 2.50], [.74, .55 + .70, 1.10 + .70, -.95, .85]] };
-  const H = [], w = s.hw, F = s.front, B = s.rear, g = s.belt - .14, rf = s.roof; for (const q of [-1, 1]) { for (const z of [B + .06, B * .45, 0, F * .42, F - .08]) H.push([q * w * .92, z > F * .7 || z < B * .8 ? .52 : .44, z]); for (const z of [B + .12, B * .55, 0, F * .5]) H.push([q * w * .97, g, z]); H.push([q * w * .86, g - .08, F - .12], [q * s.chw * .86, rf - .10, s.cabF - .55], [q * s.chw * .86, rf - .10, s.cabR + .28], [q * s.chw * .95, (s.belt + rf) / 2 - .06, s.cabF - .2]); }
-  H.push([0, .44, F], [0, .40, 0], [0, .44, B], [0, rf - .01, (s.cabF + s.cabR) / 2], [0, g - .1, F], [0, g - .1, B]); if (s.kind !== 1) H.push([.6, 1.8, s.cabR - .1], [-.6, 1.8, s.cabR - .1]); return { hull: H, box: [[w, .40, s.belt, B, F], [s.chw * .88, s.belt, rf, s.cabR + .1, s.cabF - .15]] };
+  const lo = s.low ? s.low - .44 : 0, H = [], w = s.hw, F = s.front, B = s.rear, g = s.belt - .14, rf = s.roof; for (const q of [-1, 1]) { for (const z of [B + .06, B * .45, 0, F * .42, F - .08]) H.push([q * w * .92, (z > F * .7 || z < B * .8 ? .52 : .44) + lo, z]); for (const z of [B + .12, B * .55, 0, F * .5]) H.push([q * w * .97, g, z]); H.push([q * w * .86, g - .08, F - .12], [q * s.chw * .86, rf - .10, s.cabF - .55], [q * s.chw * .86, rf - .10, s.cabR + .28], [q * s.chw * .95, (s.belt + rf) / 2 - .06, s.cabF - .2]); }
+  H.push([0, .44 + lo, F], [0, .40 + lo, 0], [0, .44 + lo, B], [0, rf - .01, (s.cabF + s.cabR) / 2], [0, g - .1, F], [0, g - .1, B]); if (s.kind !== 1) H.push([.6, 1.8, s.cabR - .1], [-.6, 1.8, s.cabR - .1]); return { hull: H, box: [[w, .40 + lo, s.belt, B, F], [s.chw * .88, s.belt, rf, s.cabR + .1, s.cabF - .15]] };
 }
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 export class Truck {

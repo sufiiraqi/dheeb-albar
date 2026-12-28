@@ -22,7 +22,14 @@ vec4 shape(vec3 p,inout vec3 n,out float cr){ cr=0.;
   return w; }`;
 const VS = FIELD + /* glsl */`
 attribute float aMat,aAo; varying vec3 vL,vW,vN,vNL,vRd; varying float vAo,vZ,vCr; flat out float vM; uniform vec3 uCam;
-void main(){ vL=position; vNL=normal; vM=aMat; vAo=aAo; vec3 n=normal; vec4 w=shape(position,n,vCr); vW=w.xyz; mat3 r=mat3(modelMatrix); vN=r*n; vRd=transpose(r)*(w.xyz-uCam); vec4 v=viewMatrix*w; vZ=-v.z; gl_Position=projectionMatrix*v; }`;
+#ifdef REAL
+attribute vec2 aUv; varying vec2 vU;
+#endif
+void main(){
+#ifdef REAL
+  vU=aUv;
+#endif
+  vL=position; vNL=normal; vM=aMat; vAo=aAo; vec3 n=normal; vec4 w=shape(position,n,vCr); vW=w.xyz; mat3 r=mat3(modelMatrix); vN=r*n; vRd=transpose(r)*(w.xyz-uCam); vec4 v=viewMatrix*w; vZ=-v.z; gl_Position=projectionMatrix*v; }`;
 const FS = COMMON + /* glsl */`
 uniform sampler2D tDecal; uniform float uBrake,uLamp,uRev,uDirt,uPart; uniform float uGl[6],uOff[6]; uniform vec3 uGp[6]; uniform float uDead,uBurn; uniform vec3 uTone; varying vec3 vL,vW,vN,vNL,vRd; varying float vAo,vZ,vCr; flat in float vM;
 //                      paint            glass            plastic          chrome           red lens         clear lens       rubber           under            alloy            steel            amber            guide            drl              gloss            plate
@@ -30,7 +37,14 @@ uniform sampler2D tDecal; uniform float uBrake,uLamp,uRev,uDirt,uPart; uniform f
 uniform vec4 uS0,uS1,uS2,uS3,uS4; uniform vec3 uPaint,uAcc;
 // uS0 belt, decal top, decal shift, screen top   uS1 door split, second split, plate height, tail start   uS2 bonnet   uS3 cabin back, front, roof, half width   uS4 front seat, rear seat, handle height, nose curve
 #endif
+#ifdef REAL
+// a machine that came with an inside of its own: every surface is there, so nothing is painted on
+uniform vec3 uPaint; uniform float uSpd; varying vec2 vU;
+//                      paint            glass            plastic          chrome           red lens         clear lens       rubber           under            alloy            steel            amber            guide            drl              gloss            plate            leather          suede            dials            mirror           mesh
+const vec4 A[20]=vec4[20](vec4(.70,.69,.67,.30),vec4(.012,.014,.016,.05),vec4(.030,.029,.028,.55),vec4(.66,.65,.63,.14),vec4(.20,.008,.006,.12),vec4(.42,.43,.44,.10),vec4(.030,.029,.028,.88),vec4(.026,.025,.024,.88),vec4(.46,.455,.445,.34),vec4(.34,.335,.325,.34),vec4(.55,.30,.03,.35),vec4(.55,.03,.02,.2),vec4(.8,.8,.8,.2),vec4(.020,.020,.020,.34),vec4(.74,.74,.72,.4),vec4(.42,.150,.040,.56),vec4(.050,.044,.040,.90),vec4(.02,.02,.02,.3),vec4(.80,.82,.84,.03),vec4(.03,.03,.03,.5));
+#else
 const vec4 A[17]=vec4[17](vec4(.70,.69,.67,.42),vec4(.012,.014,.016,.05),vec4(.026,.026,.027,.62),vec4(.60,.60,.60,.20),vec4(.20,.008,.006,.12),vec4(.42,.43,.44,.10),vec4(.030,.029,.028,.88),vec4(.022,.021,.020,.85),vec4(.050,.050,.054,.33),vec4(.30,.29,.28,.42),vec4(.55,.30,.03,.35),vec4(.55,.03,.02,.2),vec4(.8,.8,.8,.2),vec4(.012,.012,.013,.18),vec4(.74,.74,.72,.4),vec4(.36,.030,.020,.42),vec4(.115,.098,.072,.93));
+#endif
 uniform float uDrv; uniform vec3 uPas; uniform vec4 uIn;
 float el(vec3 o,vec3 d,vec3 c,vec3 r){ vec3 p=(o-c)/r,q=d/r; float a=dot(q,q),b=dot(p,q),e=dot(p,p)-1.,h=b*b-a*e; if(h<0.) return 1e4; float t=(-b-sqrt(h))/a; return t<0.?1e4:t; }
 #define DRIVER(B,K) if(K>.5){ vec3 b_=B; a=el(o,d,b_+vec3(0.,.02,-.12),vec3(.225,.33,.17)); if(a<t){t=a;n=normalize((o+d*a-b_-vec3(0.,.02,-.12))/vec3(.05,.11,.03));al=vec3(.050,.043,.034);op=0.;} a=el(o,d,b_+vec3(0.,.50,-.06),vec3(.098,.135,.115)); if(a<t){t=a;vec3 h_=o+d*a-b_-vec3(0.,.50,-.06);n=normalize(h_);op=0.;float w_=step(.02+h_.z*-.25,h_.y);al=w_>.5?mix(vec3(.50,.40,.37),vec3(.36,.10,.095),step(.5,fract((h_.x+h_.y)*46.))*step(.5,fract((h_.x-h_.y)*46.))):vec3(.36,.215,.135);} a=min(el(o,d,b_+vec3(-.16,.08,.22),vec3(.055,.06,.24)),el(o,d,b_+vec3(.16,.08,.22),vec3(.055,.06,.24))); if(a<t){t=a;n=vec3(0.,1.,0.);al=vec3(.050,.043,.034);op=0.;} }
@@ -66,11 +80,17 @@ void main(){
   if(uIn.x>.5&&uPart<.1&&(!gl_FrontFacing||vL.y>.50&&vL.z<uIn.y&&vL.z>uIn.z)) discard;
   int m=int(vM+.5); vec3 N=normalize(vN),V=normalize(uCam-vW),NL=normalize(vNL); if(dot(N,V)<0.) N=normalize(N-V*dot(N,V)*1.02);
   vec3 alb=A[m].rgb; if(m==0) alb*=uTone;
+#ifdef REAL
+  if(m==0) alb=uPaint;
+#endif
 #ifdef GEN
   if(m==0) alb=uPaint; float bl_=uS0.x+.004; vec2 suv=vec2((2.60+uS0.z-vL.z)*(2048./5.4)/2048.,(uS0.y-vL.y)*(2048./5.4)/1024.);
 #endif
   float ro=A[m].a, metal=0., clear=0.; vec3 emi=vec3(0.); float ao=vAo;
   float gapl=0.,gl=0.,see=0.,hole=0.,torn=0.; vec3 inner=vec3(0.);
+#ifdef REAL
+  if(m==0) clear=1.;
+#else
   
 #ifdef GEN
   if(uPart<.04&&m==13&&abs(vL.y-uS4.z)<.05&&abs(vL.x)>.74&&NL.y<2.){ int k=(vL.z>uS1.x-.0?0:2)+(vL.x>0.?0:1); if(vL.z>uS1.y&&uOff[k]>.5) discard; }
@@ -130,13 +150,29 @@ void main(){
     vec3 d=dec(vec2((1040.+(.17-vL.x)/.34*480.)/2048.,(650.+(.630-vL.y)/.116*168.)/1024.)).rgb;
 #endif
     if(NL.z<-.5) alb=mix(alb,vec3(.02),d.r); }
-  else if(m==3||m==9){ metal=1.; if(uPart>.5) ro+=.1; }
+#endif
+  if(m==3||m==9){ metal=1.; if(uPart>.5) ro+=.1; }
   else if(m==8){ metal=.35; }
   else if(m==4){ emi=vec3(.55,.012,.006)*(uLamp*.10+uBrake*.9); clear=.7; }
   else if(m==11){ emi=vec3(1.35,.030,.018)*(.12+uLamp*.42+uBrake*1.7); }
   else if(m==5){ clear=.8; if(vL.z<0.) emi=vec3(1.6,1.5,1.35)*uRev; else emi=vec3(1.1,.98,.78)*(.10+uLamp*1.9); }
   else if(m==12){ emi=vec3(1.7,1.6,1.45)*(.35+.65*uLamp); }
   else if(m==1||m==13){ clear=1.; }
+#ifdef REAL
+  float ins=step(1.5,float(m))*step(abs(vL.x),.66)*step(-.62,vL.z)*step(vL.z,.86)*step(.29,vL.y);   // inside the cabin
+  { vec3 tx=pow(texture(tDecal,vU).rgb,vec3(2.2)); float nr=1.-smoothstep(3.,11.,vZ*uZoom*2.2);
+    if(m==14){ alb=tx*.9; clear=.35; }
+    else if(m==4){ alb=tx*.55; emi=(tx*vec3(1.6,.5,.4)+vec3(.05,.001,.0005))*max(uLamp*.55+uBrake*2.6,0.); clear=.9; }
+    else if(m==5){ alb=tx*.8; ro=.16; clear=.9; emi=vec3(1.1,.98,.78)*(tx.g*.9+.25)*max(uLamp*2.1,0.); }
+    else if(m==13) clear=.55;
+    else if(m==15){ vec3 q=texture(tNoise,vL.xz*7.+vL.y*3.).rgb,q2=texture(tNoise,vL.zy*31.+vL.x*9.).rgb; alb*=.84+.30*q.r; ro+=.10*(q.g-.5); N=normalize(N+(q2-.5)*.22*nr); }
+    else if(m==16||m==7){ vec3 q=texture(tNoise,vL.xz*23.+vL.y*11.).rgb; alb*=.8+.4*q.g; }
+    else if(m==17){ alb=tx*.55+.004; ro=.30; clear=.5; float hub=length(vU*vec2(1024.,512.)-vec2(332.,333.)); vec2 p=vU*vec2(1024.,512.)-vec2(332.,333.); float c_=cos(uSpd),s_=sin(uSpd); vec2 q=vec2(p.x*c_-p.y*s_,p.x*s_+p.y*c_); float nd=smoothstep(4.2,2.8,abs(q.x))*step(-22.,q.y)*step(q.y,100.); emi=tx*.05+tx*.55*max(uLamp,0.); alb=mix(alb,vec3(.72,.10,.03),nd); emi=mix(emi,vec3(.35,.05,.012)*(.25+max(uLamp,0.)*2.),nd); float cp=smoothstep(13.,11.5,hub); alb=mix(alb,vec3(.02),cp); emi*=1.-cp; }
+    else if(m==18){ metal=1.; }
+    else if(m==19){ vec2 q=vL.xy*mat2(.7071,-.7071,.7071,.7071)*58.; float w=fwidth(q.x)+fwidth(q.y); vec2 g=abs(fract(q)-.5); float l=max(smoothstep(.36-w*.3,.42+w*.3,g.x),smoothstep(.36-w*.3,.42+w*.3,g.y)); l=mix(l,.32,smoothstep(.35,1.1,w)); alb=mix(vec3(.004),vec3(.40),l); metal=l; ro=.4; ao*=mix(.35,1.,l); }
+    if(uPart>.5&&m==6){ float r=length(vL.yz),an=atan(vL.y,vL.z); if(r>.333){ float gx=abs(fract(vL.x/.034+.5)-.5),z=abs(fract(vL.x/.068)-.5)*2.; float g=smoothstep(.13,.07,gx),si=smoothstep(.40,.46,abs(fract(an*21.+z*.9)-.5)); alb*=1.-.80*max(g,si*.8)*nr; ao*=1.-.55*max(g,si*.7)*nr; } else { float k=smoothstep(.0016,.0006,abs(r-.300))+smoothstep(.0016,.0006,abs(r-.262)); alb*=1.+.5*k*nr; ro=.74; } }
+  }
+#endif
   // folded metal: creases, scraped paint, dead lamps
   if(vCr>.015&&gl<.5){ vec3 s1=texture(tNoise,vL.zy*1.3+vL.x*.4).rgb,s2=texture(tNoise,vL.xz*1.5+vL.y*.3).rgb,s3=texture(tNoise,vL.zy*4.1+vL.x).rgb; float k=min(vCr*1.25,1.); vec3 cn=vec3(s1.b-.30,s2.b-.30,s1.g-.5)*1.5+vec3(s3.g-.5,s3.r-.5,s3.b-.35)*.8; N=normalize(N+cn*k*.62); if(dot(N,V)<.02) N=normalize(N+V*(.04-dot(N,V)));
     if(m==0){ float st1=texture(tNoise,vec2(vL.z*.55+vL.x*.7,vL.y*5.2)).g; float sc=smoothstep(.60,.86,st1*.75+s1.r*.35)*smoothstep(.18,.75,vCr)*.62; alb=mix(alb,mix(vec3(.19,.175,.165),vec3(.36,.35,.34),s3.r),sc); ro=mix(ro,.5,sc); clear*=1.-sc; ao*=1.-.22*k*smoothstep(.38,.16,s1.b); }
@@ -144,7 +180,11 @@ void main(){
   if(m==5||m==12) emi*=1.-uDead*.75;
   // road dust that settles on the truck while driving
   float n=texture(tNoise,vL.zy*.55+vL.x*.21).r*.6+texture(tNoise,vL.xz*1.7+vL.y).g*.4;
+#ifdef REAL
+  float low=uPart>.5?.55:smoothstep(.74,.27,vL.y)*.95+smoothstep(-1.5,-2.05,vL.z)*.35*(1.-smoothstep(.75,.95,vL.y))+max(NL.y,0.)*.30; low*=1.-.80*ins;
+#else
   float low=uPart>.5?.55:smoothstep(1.15,.35,vL.y)*.95+smoothstep(-1.9,-2.7,vL.z)*.35*(1.-smoothstep(1.2,1.5,vL.y))+max(NL.y,0.)*.35;
+#endif
   float dirt=clamp(low*(.35+uDirt*1.25)*(.45+n*.95)-.16,0.,.86); dirt*=m==1?.35:1.-.72*gl; if(m==11||m==12) dirt*=.3; if(m==4||m==5||m==14) dirt*=.55;
   alb=mix(alb,vec3(.40,.285,.195),dirt); ro=mix(ro,.92,dirt); clear*=1.-dirt*1.05; clear=max(clear,0.); metal*=1.-dirt;
   // paint blistered off, soot, and the first rust; while it is still hot the seams glow
@@ -161,6 +201,18 @@ void main(){
   c+=emi; c=mix(c+inner*see,inner,hole);
   gl_FragColor=vec4(air(c,vW),vZ);
 }`;
+// real panes: what is behind them shows through, with the sky, dust and every crack on top
+const GLASS_FS = COMMON + /* glsl */`
+varying vec3 vL,vW,vN,vNL,vRd; varying float vAo,vZ,vCr; flat in float vM; varying vec2 vU; uniform float uGl[6],uBurn,uDirt; uniform vec3 uGp[6];
+float crack(vec2 d,float reach){ float r=length(d); if(r>reach) return 0.; float a=atan(d.y,d.x)/6.28318*27.+7.; a+=(texture(tNoise,d*.9+.3).r-.5)*1.3*smoothstep(.02,.4,r); float id=floor(a),f=abs(fract(a)-.5); float w=max(.0011,vZ*uZoom*.00042); float ray=1.-smoothstep(w,w*2.2,(.5-f)*r*.33); float h=hash12(vec2(id,3.)); float rr=pow(r*3.4,.72)*6.+h*2.6+(fract(a)-.5)*(h-.4)*1.1; float ring=(1.-smoothstep(w,w*2.4,abs(fract(rr)-.5)*r*.16+.0004))*step(h,.92-r*1.1); return clamp(max(ray*mix(1.,.45,h),ring*.7)*mix(1.,.5,smoothstep(.1,.8,r))+1.-smoothstep(.012,.05,r),0.,1.)*smoothstep(reach,reach*.5,r); }
+void main(){ int i=int(vM+.5)-40; float st=i<6?uGl[i]:0.; if(st>1.5||uBurn>.5&&i<6) discard;
+  vec3 N=normalize(vN),V=normalize(uCam-vW); float back=step(dot(N,V),0.); if(back>.5) N=-N; float nv=max(dot(N,V),0.),f=.045+.955*pow(1.-nv,4.5); vec3 R=reflect(-V,N); float sh=sunBase(vW.xz)*dustLight(vW);
+  float n1=texture(tNoise,vL.zx*.9+vL.y*.4).r,n2=texture(tNoise,vL.xz*6.+vL.y).b; float du=clamp((n1*.55+n2*.45-.30)*(.10+uDirt*.75)+uDirt*.05,0.,.55);
+  if(i==0){ vec2 p=vec2(vL.x,vL.z-.98); float a=length(p-vec2(.10,.0)),b=length(p-vec2(-.34,.02)); float w=min(smoothstep(.50,.515,a),smoothstep(.42,.435,b)); du*=mix(.22,1.,w); }
+  vec3 dc=vec3(.42,.30,.20)*(uAmU*.8+uAmH*.3+uSunC*sh*(.25+.5*max(dot(N,uSun),0.)));
+  float k=mix(1.,.30,back); vec3 c=envL(R,.3)*f*k*(1.-du)+uSunC*sh*ggx(N,V,uSun,.12)*f*k*1.2+dc*du; float a=.13*(1.-back*.6)+du+f*k*.8;
+  if(st>.01){ vec2 q=i==0?vL.xz:i==1?vL.xz:vL.zy,g=i==0?uGp[0].xz:i==1?uGp[1].xz:uGp[i].zy; float cr=crack(q-g,i==0?.25+1.5*st:.9); c+=vec3(.62,.62,.60)*(uAmU*.8+uSunC*sh*.5)*cr*.8; a=max(a,cr*.85); }
+  a=clamp(a,0.,1.); c=air(c,vW)-air(vec3(0.),vW)*(1.-a); gl_FragColor=vec4(c,a); }`;
 export const DEPTH_FS = `void main(){gl_FragColor=vec4(gl_FragCoord.z*8.-3.5);}`;
 
 async function unpack(o) {
@@ -168,13 +220,13 @@ async function unpack(o) {
   const s = new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate')));
   const buf = await s.arrayBuffer(), n = o.nv; let p = 0;
   const pos = new Int16Array(buf.slice(p, p += n * 6)), nor = new Int8Array(buf.slice(p, p += n * 3)), m = new Uint8Array(buf.slice(p, p += n)), ao = new Uint8Array(buf.slice(p, p += n));
-  const idx = n > 65535 ? new Uint32Array(buf.slice(p)) : new Uint16Array(buf.slice(p));
+  const uv = o.uv ? new Uint16Array(buf.slice(p, p += n * 4)) : null; const idx = n > 65535 ? new Uint32Array(buf.slice(p)) : new Uint16Array(buf.slice(p));
   const P = new Float32Array(n * 3); for (let i = 0; i < n * 3; i++) P[i] = pos[i] / 32767 * o.scale;
   const N4 = new Int8Array(n * 4); for (let i = 0; i < n; i++) { N4[i * 4] = nor[i * 3]; N4[i * 4 + 1] = nor[i * 3 + 1]; N4[i * 4 + 2] = nor[i * 3 + 2]; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   const ib = new THREE.InterleavedBuffer(N4, 4); g.setAttribute('normal', new THREE.InterleavedBufferAttribute(ib, 3, 0, true));
   const M = new Float32Array(n); for (let i = 0; i < n; i++) M[i] = m[i]; g.setAttribute('aMat', new THREE.BufferAttribute(M, 1));
-  g.setAttribute('aAo', new THREE.BufferAttribute(ao, 1, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+  g.setAttribute('aAo', new THREE.BufferAttribute(ao, 1, true)); if (uv) g.setAttribute('aUv', new THREE.BufferAttribute(uv, 2, true)); g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
 }
 function tag(g, m, ao = .55) { const n = g.attributes.position.count; g.setAttribute('aMat', new THREE.BufferAttribute(new Float32Array(n).fill(m), 1)); g.setAttribute('aAo', new THREE.BufferAttribute(new Float32Array(n).fill(ao), 1)); return g; }
 
@@ -183,15 +235,15 @@ const V4 = (a, b, c, d) => ({ value: new THREE.Vector4(a, b, c, d) });
 function gen(sp) { const spare = sp.en === 'WAAL' || sp.en === 'AQRAB', d = sp.doors; return { uS0: V4(sp.belt, sp.uTop, sp.zo, sp.uWt), uS1: V4(sp.split, d[3] ?? -9, (sp.plateY ?? .66) + (spare ? 10 : 0), sp.rear + .16), uS2: V4(...sp.hood), uS3: V4(sp.kind === 1 ? sp.cabR + .12 : sp.cabR + .06, sp.cabF + .06, sp.roof - .04, sp.chw - .02), uS4: V4(sp.seat[0], sp.seat[1] ?? -99, sp.hy, sp.nose), uPaint: { value: new THREE.Vector3(...sp.paint) }, uAcc: { value: new THREE.Vector3(...sp.accent) } }; }
 let wheelGeo = null;
 export async function makeTruck(json, decal, spec) {
-  const v3 = () => new THREE.Vector3(), uni = { tDecal: { value: decal }, uBrake: { value: 0 }, uLamp: { value: 1 }, uRev: { value: 0 }, uDirt: { value: .15 }, tDef: { value: null }, uDmg: { value: 0 }, uBk: { value: 0 }, uDead: { value: 0 }, uBurn: { value: 0 }, uTone: { value: new THREE.Vector3(1, 1, 1) }, uDrv: { value: 0 }, uPas: { value: v3() }, uIn: { value: new THREE.Vector4() }, uGl: { value: [0, 0, 0, 0, 0, 0] }, uOff: { value: [0, 0, 0, 0, 0, 0] }, uGp: { value: [0, 1, 2, 3, 4, 5].map(v3) }, ...(spec ? gen(spec) : {}) }, GD = spec ? { GEN: 1 } : {};
+  const v3 = () => new THREE.Vector3(), uni = { tDecal: { value: decal }, uBrake: { value: 0 }, uLamp: { value: 1 }, uRev: { value: 0 }, uDirt: { value: .15 }, tDef: { value: null }, uDmg: { value: 0 }, uBk: { value: 0 }, uDead: { value: 0 }, uBurn: { value: 0 }, uTone: { value: new THREE.Vector3(1, 1, 1) }, uDrv: { value: 0 }, uPas: { value: v3() }, uIn: { value: new THREE.Vector4() }, uGl: { value: [0, 0, 0, 0, 0, 0] }, uOff: { value: [0, 0, 0, 0, 0, 0] }, uGp: { value: [0, 1, 2, 3, 4, 5].map(v3) }, ...(spec ? gen(spec) : {}), uSpd: { value: 0 } }, real = spec?.real, GD = real ? { REAL: 1 } : spec ? { GEN: 1 } : {};
   const M = (part, defines, more) => mat({ defines: { ...GD, ...defines }, vertexShader: VS, fragmentShader: FS, uniforms: Object.assign({ uPart: { value: part } }, uni, more) }); const none = { value: 0 };
   const dvs = FIELD + 'void main(){ vec3 n=normal; float c; gl_Position=projectionMatrix*viewMatrix*shape(position,n,c); }', D = (defines, more) => mat({ defines, vertexShader: dvs, fragmentShader: 'void main(){gl_FragColor=vec4(gl_FragCoord.z*8.-3.5);}', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2, uniforms: Object.assign({}, uni, more) });
-  const mb = M(0, { FIELD_ON: 1 }, { uBk: none }), mh = M(0, { FIELD_ON: 1 }), mw = M(1, {}), db = D({ FIELD_ON: 1 }, { uBk: none }), dh = D({ FIELD_ON: 1 }), dw = D({}); const md = M(.05, { FIELD_ON: 1 }, { uBk: none, uOff: { value: [0, 0, 0, 0, 0, 0] } }); md.side = THREE.DoubleSide; md.userData.depth = db; mb.userData.depth = db; mh.userData.depth = dh; mw.userData.depth = dw; mh.side = mb.side = THREE.DoubleSide; const root = new THREE.Group();
-  const parts = {}; for (const p of json.parts) { const g = await unpack(p), o = new THREE.Mesh(g, p.name === 'hood' ? mh : /^(d|w)[FRL]/.test(p.name) ? md : mb); o.matrixAutoUpdate = false; o.userData.box = { lo: p.lo, hi: p.hi }; parts[p.name] = o; if (/^(d|w)[FRL]/.test(p.name)) o.visible = false; root.add(o); }
+  const mb = M(0, { FIELD_ON: 1 }, { uBk: none }), mh = M(0, { FIELD_ON: 1 }), mw = M(1, {}), db = D({ FIELD_ON: 1 }, { uBk: none }), dh = D({ FIELD_ON: 1 }), dw = D({}); const md = M(.05, { FIELD_ON: 1 }, { uBk: none, uOff: { value: [0, 0, 0, 0, 0, 0] } }); md.side = THREE.DoubleSide; md.userData.depth = db; mb.userData.depth = db; mh.userData.depth = dh; mw.userData.depth = dw; mh.side = mb.side = THREE.DoubleSide; const root = new THREE.Group(); let gm = null; const hide = real ? M(1, {}) : null; if (real) { hide.visible = false; hide.userData.depth = hide; md.uniforms.uPart.value = 0; const G = (bk) => mat({ defines: { REAL: 1, FIELD_ON: 1 }, vertexShader: VS, fragmentShader: GLASS_FS, uniforms: Object.assign({}, uni, bk ? {} : { uBk: none }), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }); gm = [G(0), G(1)]; for (const g of gm) g.userData.depth = hide; }
+  const parts = {}; for (const p of json.parts) { const g = await unpack(p); if (p.name[1] === ':') { const k = p.name.slice(2), o = new THREE.Mesh(g, gm[k === 'hood' ? 1 : 0]); o.matrixAutoUpdate = false; o.renderOrder = 38; parts[k].add(o); continue; } const o = new THREE.Mesh(g, p.name === 'hood' ? mh : /^(d|w)[FRL]/.test(p.name) ? md : mb); o.matrixAutoUpdate = false; o.userData.box = { lo: p.lo, hi: p.hi }; parts[p.name] = o; if (/^(d|w)[FRL]/.test(p.name) && !real) o.visible = false; root.add(o); }
   // the driver's door also opens by hand: a rubber sill covers the edge its window drops behind
-  if (parts.dFL) { const w = spec ? spec.WIN[2] : { c: [.80, 1.50, .22], b: [-.07, .21, 0] }, b = parts.dFL.userData.box, L = b.hi[2] - b.lo[2]; for (const [x, h, t] of [[.004, .030, .017], [-.03, .016, .030]]) { const s = new THREE.Mesh(tag(new THREE.BoxGeometry(t * 2, h * 2, L - .03, 1, 1, 8), 2, .7), md); s.geometry.translate(w.c[0] - w.b[0] + x, w.c[1] - w.b[1] - .016, (b.lo[2] + b.hi[2]) / 2 - .005); s.matrixAutoUpdate = false; parts.dFL.add(s); } }
-  if (json.wheel) wheelGeo = { g: await unpack(json.wheel), cut: json.wheel.split }; const wg = wheelGeo.g, cut = wheelGeo.cut, RK = spec ? spec.R / .39 : 1, sub = (a, n) => { const g = new THREE.BufferGeometry(); g.attributes = wg.attributes; g.setIndex(new THREE.BufferAttribute(wg.index.array.slice(a * 3, (a + n) * 3), 1)); return g; }, gt = sub(0, cut[0]), gr = sub(cut[0], cut[1]), gd = sub(cut[0] + cut[1], cut[2]);
-  const wheels = []; for (let i = 0; i < 4; i++) { const g = new THREE.Group(), spin = new THREE.Group(), side = new THREE.Group(), tu = { uHub: { value: v3() }, uAx: { value: v3() }, uUpW: { value: v3() }, uRf: { value: .5 } }, mt = M(1, { TYRE: 1 }, tu); mt.userData.depth = D({ TYRE: 1 }, tu); if (i & 1) side.rotation.y = Math.PI; const rubber = new THREE.Mesh(gt, mt), rim = new THREE.Mesh(gr, mw), disc = new THREE.Mesh(gd, mw); side.add(rubber, rim, disc); spin.add(side); g.add(spin); g.rotation.order = 'YZX'; spin.scale.set(1 + (RK - 1) * 1.6, RK, RK); g.userData = { spin, rubber, rim, disc, tu }; root.add(g); wheels.push(g); }
+  if (parts.dFL && !real) { const w = spec ? spec.WIN[2] : { c: [.80, 1.50, .22], b: [-.07, .21, 0] }, b = parts.dFL.userData.box, L = b.hi[2] - b.lo[2]; for (const [x, h, t] of [[.004, .030, .017], [-.03, .016, .030]]) { const s = new THREE.Mesh(tag(new THREE.BoxGeometry(t * 2, h * 2, L - .03, 1, 1, 8), 2, .7), md); s.geometry.translate(w.c[0] - w.b[0] + x, w.c[1] - w.b[1] - .016, (b.lo[2] + b.hi[2]) / 2 - .005); s.matrixAutoUpdate = false; parts.dFL.add(s); } }
+  if (json.wheel) wheelGeo = { g: await unpack(json.wheel), cut: json.wheel.split }; const RK = real ? 1 : spec ? spec.R / .39 : 1, sub = (wg, a, n) => { const g = new THREE.BufferGeometry(); g.attributes = wg.attributes; g.setIndex(new THREE.BufferAttribute(wg.index.array.slice(a * 3, (a + n) * 3), 1)); return g; }, three = (w, cut) => [sub(w, 0, cut[0]), sub(w, cut[0], cut[1]), sub(w, cut[0] + cut[1], cut[2])], WG = json.wheels ? [three(await unpack(json.wheels.f), json.wheels.f.split), three(await unpack(json.wheels.r), json.wheels.r.split)] : [three(wheelGeo.g, wheelGeo.cut)];
+  const wheels = []; for (let i = 0; i < 4; i++) { const g = new THREE.Group(), spin = new THREE.Group(), side = new THREE.Group(), tu = { uHub: { value: v3() }, uAx: { value: v3() }, uUpW: { value: v3() }, uRf: { value: .5 } }, mt = M(1, { TYRE: 1 }, tu); mt.userData.depth = D({ TYRE: 1 }, tu); if (i & 1) side.rotation.y = Math.PI; const [gt, gr, gd] = WG[i >> 1] || WG[0], rubber = new THREE.Mesh(gt, mt), rim = new THREE.Mesh(gr, mw), disc = new THREE.Mesh(gd, mw); side.add(rubber, rim, disc); spin.add(side); g.add(spin); g.rotation.order = 'YZX'; spin.scale.set(1 + (RK - 1) * 1.6, RK, RK); g.userData = { spin, rubber, rim, disc, tu }; root.add(g); wheels.push(g); }
   // moving suspension: live rear axle, leaf packs, front arms and four dampers
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 12, 1); cyl.translate(0, .5, 0);
   const rod = (m, r, ao) => { const o = new THREE.Mesh(tag(cyl.clone(), m, ao), mw); o.userData.r = r; root.add(o); return o; };
@@ -201,11 +253,14 @@ export async function makeTruck(json, decal, spec) {
   for (let i = 0; i < 4; i++) { sus.damp.push(rod(10, .034, .8)); sus.rods.push(rod(3, .015, .8)); }
   for (let i = 0; i < 2; i++) { sus.arms.push(rod(7, .032, .5), rod(7, .024, .5)); const c = new THREE.Mesh(tag(coil.clone(), 13, .75), mw); root.add(c); sus.coils.push(c); }
   for (let i = 0; i < 4; i++) sus.leaf.push(rod(7, .024, .45));
+  if (real) for (const o of [sus.axle, sus.diff, ...sus.damp, ...sus.rods, ...sus.coils, ...sus.leaf]) o.material = hide;
   const a = new THREE.Vector3(), b = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), d = new THREE.Vector3();
   const link = (o, p, q, r = o.userData.r) => { d.copy(q).sub(p); const l = d.length(); o.position.copy(p); o.quaternion.setFromUnitVectors(up, d.divideScalar(l)); o.scale.set(r, l, r); };
   // everything that hangs off one corner, so a crash can tear it away in one piece
   const corner = i => { const k = i >> 1; return i < 2 ? { hub: [sus.damp[i], sus.rods[i], sus.coils[i]], arm: [sus.arms[i * 2], sus.arms[i * 2 + 1]] } : { hub: [sus.damp[i], sus.rods[i]], arm: [sus.leaf[(i - 2) * 2], sus.leaf[(i - 2) * 2 + 1]] }; void k; };
-  return { root, parts, wheels, uni, sus, spec, RK, corner, freeTyre: mw, onMesh() {},
+  // its own steering wheel and speedometer
+  const helm = parts.helm, hx = new THREE.Vector3(), hq = new THREE.Vector3(1, 1, 1), hr = new THREE.Quaternion(); delete parts.helm; const turn = helm ? (t, v) => { const H = real.helm; hx.set(...H.n).normalize(); hr.setFromAxisAngle(hx, -t); a.set(...H.c); b.copy(a).applyQuaternion(hr); a.sub(b); helm.matrix.compose(a, hr, hq); helm.matrixWorldNeedsUpdate = true; uni.uSpd.value += ((-130 + 260 * Math.min(1, v * 3.6 / 280)) * Math.PI / 180 - uni.uSpd.value) * .2; } : null;
+  return { root, parts, wheels, uni, sus, spec, RK, corner, freeTyre: mw, turn, onMesh() {},
     pose(w) { // w: [{y (centre height in truck space), steer, spin}] order FL FR RL RR
       const X = spec ? spec.X || .775 : .775, Z = spec ? spec.Z : 1.55, up_ = spec ? spec.belt - 1.262 : 0;
       for (let i = 0; i < 4; i++) { const s = i & 1 ? -1 : 1, g = wheels[i]; g.position.set(s * X + w[i].ox, w[i].y, (i < 2 ? Z : -Z) + w[i].oz); g.rotation.set(0, w[i].steer, (i < 2 ? s * (w[i].y - .39) * -.18 : Math.atan2(w[2].y - w[3].y, 2 * X)) + w[i].cam); g.userData.spin.rotation.x = w[i].spin; const t = g.userData.tu; t.uRf.value = w[i].rf; t.uHub.value.copy(g.position).applyMatrix4(root.matrix); t.uAx.value.set(1, 0, 0).applyEuler(g.rotation).transformDirection(root.matrix); t.uUpW.value.set(0, 1, 0).transformDirection(root.matrix); }
