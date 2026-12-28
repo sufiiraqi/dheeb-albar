@@ -5,7 +5,7 @@ import { GUNS, ARSENAL } from './man.js';
 import { tap } from './controls.js';
 const $ = id => document.getElementById(id), cl = (x, a, b) => x < a ? a : x > b ? b : x, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), sm = t => t * t * (3 - 2 * t);
 // the seats of a machine: 0 the wheel, 1 beside it, 2 and 3 behind
-export const seatOf = (c, i) => { const s = c.spec; if (s?.real) return [(i & 1 ? -1 : 1) * s.real.sit[0], s.real.sit[1], s.real.sit[2]]; return [(i & 1 ? -1 : 1) * .37, (s ? s.belt - 1.262 : 0) + .90, i < 2 ? s ? s.seat[0] - .02 : -.02 : s ? s.seat[1] + .22 : -.64]; }, seats = c => c.spec && c.spec.seat[1] == null ? 2 : 4;
+export const seatOf = (c, i) => { const s = c.spec; if (s?.real) { const q = i > 1 && s.real.back || s.real.sit; return [(i & 1 ? -1 : 1) * q[0], q[1], q[2]]; } return [(i & 1 ? -1 : 1) * .37, (s ? s.belt - 1.262 : 0) + .90, i < 2 ? s ? s.seat[0] - .02 : -.02 : s ? s.seat[1] + .22 : -.64]; }, seats = c => c.spec && c.spec.seat[1] == null ? 2 : 4;
 const DOORS = ['dFL', 'dFR', 'dRL', 'dRR'];
 export class Foot {
   constructor(o) {
@@ -49,7 +49,7 @@ export class Foot {
   enter(n) { this.start(n.c); this.trip = { k: 'go', t: 0, c: n.c, seat: n.seat, sd: this.door(n.c, n.seat).k }; this.sight(false); this.guns.trigger(false); this.man.crouch = this.man.prone = false; this.go(false); this.stance(); document.body.classList.add('trip'); }
   start(c) { this.bl = { p: this.cam.position.clone(), q: this.cam.quaternion.clone(), f: this.cam.fov, t: 0, T: .9 }; void c; }
   // a door on its hinge, drawn with the torn-off panel the crash system already has
-  swing(c, a) { const T = this.trip, i = T?.seat || 0, sx = i & 1 ? -1 : 1; if (T && T.sd !== sx) a = 0; const s = c.dmg.parts[DOORS[i]]; if (!s || s.off) return; if (c.spec?.real) { this.wing(c, s, sx, a); return; } const u = c.model.uni.uOff.value, on = a > .004; s.m.visible = on; u[i] = on ? 1 : 0; const b = s.m.userData.box, x = sx > 0 ? b.hi[0] - .04 : b.lo[0] + .04, z = b.hi[2] - .02, m = s.m.matrix; m.makeRotationY(-a * sx); const e = m.elements; e[12] = x - (e[0] * x + e[8] * z); e[13] = 0; e[14] = z - (e[2] * x + e[10] * z); s.m.matrixWorldNeedsUpdate = true; }
+  swing(c, a) { const T = this.trip, i = T?.seat || 0, sx = i & 1 ? -1 : 1; if (T && T.sd !== sx) a = 0; const s = c.dmg.parts[DOORS[i]]; if (!s || s.off) return; const V = c.spec?.real?.v === 2; if (c.spec?.real && !V) { this.wing(c, s, sx, a); return; } const u = c.model.uni.uOff.value, on = a > .004; if (!V) { s.m.visible = on; u[i] = on ? 1 : 0; } const mi = V && i < 2 ? c.dmg.parts[sx > 0 ? 'mirL' : 'mirR'] : null; const b = s.m.userData.box, x = V ? sx * c.spec.real.hinge[i >> 1][0] : sx > 0 ? b.hi[0] - .04 : b.lo[0] + .04, z = V ? c.spec.real.hinge[i >> 1][1] : b.hi[2] - .02, m = s.m.matrix; m.makeRotationY(-a * sx); const e = m.elements; e[12] = x - (e[0] * x + e[8] * z); e[13] = 0; e[14] = z - (e[2] * x + e[10] * z); s.m.matrixWorldNeedsUpdate = true; if (mi && !mi.off) { mi.m.matrix.copy(m); mi.m.matrixWorldNeedsUpdate = true; } }
   // body between the doorstep (k=1) and the seat (k=0)
   // doors that swing up and forward on a line from the roof to the wing
   wing(c, s, sx, a) { const [p, q] = c.spec.real.door, P = new THREE.Vector3(p[0] * sx, p[1], p[2]), d = new THREE.Vector3((q[0] - p[0]) * sx, q[1] - p[1], q[2] - p[2]).normalize(), Q = new THREE.Quaternion().setFromAxisAngle(d, a * sx * 1.05), o = P.clone().sub(P.clone().applyQuaternion(Q)); s.m.matrix.compose(o, Q, new THREE.Vector3(1, 1, 1)); s.m.matrixWorldNeedsUpdate = true; }

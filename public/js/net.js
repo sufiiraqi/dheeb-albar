@@ -4,7 +4,7 @@ import { KINDS } from './weather.js';
 import { say } from './lang.js';
 // those in MENU stand in no garage out there: they only come when somebody calls them
 export const MENU = new Set(['shb']);
-export const CARS = ['hw', 'jml', 'skhr', 'asf', 'wal', 'hyb', 'aqrb', 'shb'], ARMS = ['ak', 'sn', 'ps', 'rl', 'gr', 'c4', 'kn'], PARTS = ['hood', 'gate', 'fbump', 'rbump', 'mirL', 'mirR', 'snork', 'bar', 'dFL', 'dFR', 'dRL', 'dRR', 'wL', 'wR'], SKY = Object.keys(KINDS);
+export const CARS = ['hw', 'tyf', 'ghz', 'jbl', 'nmr', 'shk', 'brq', 'shb'], ARMS = ['ak', 'sn', 'ps', 'rl', 'gr', 'c4', 'kn'], PARTS = ['hood', 'gate', 'fbump', 'rbump', 'mirL', 'mirR', 'snork', 'bar', 'dFL', 'dFR', 'dRL', 'dRR', 'wL', 'wR'], SKY = Object.keys(KINDS);
 const V = 2, cl = (x, a, b) => x < a ? a : x > b ? b : x, r = (x, k = 1) => Math.round(x * k) || 0;
 // where the metal is sampled to be described in a few letters: across, up, along
 const GX = [-.95, -.32, .32, .95], GY = [.45, 1.0, 1.55], GZ = [-2.7, -1.8, -.9, 0, .9, 1.8, 2.55];
