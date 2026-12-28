@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2a1d16">
 <link rel="icon" href="icon.svg">
-<meta name="dheeb-v" content="20">
+<meta name="dheeb-v" content="21">
 <meta name="claude:search" content="ذيب البر: لعبة ثلاثية الأبعاد بصحراء مفتوحة: ثمان سيارات بوزن ودبلات وحوادث واقعية، بنايات وكراجات مهجورة، نزول ومشي وركض، صيد الضب والطيور، جمال وغزلان وصقور، مطر وليل ونهار، وكاميرا سينمائية. 3D open-world desert game: eight cars, crash damage, abandoned garages, on-foot hunting, wildlife, day and night, weather, cinematic camera, touch, keyboard or gamepad.">
 <style>
 /* Dusk desert palette taken from the scene: umber ground, bone paint, tailgate red */
@@ -286,7 +286,7 @@ body.setting .hud,body.setting .pad,body.preview .hud,body.preview .pad{opacity:
 #set h3{font-size:16px;font-weight:600;margin:20px 0 8px;color:var(--sand)}
 #set h4{font-size:14px;font-weight:600;margin:14px 0 7px;color:#dcc8b4}
 .res{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;align-items:center;gap:12px}.res button{min-height:44px;padding:4px 14px;border-radius:8px;background:rgba(243,233,221,.10);font-size:15px}.res button[aria-pressed=true]{background:var(--bone);color:var(--umber)}.res b{font-variant-numeric:tabular-nums;text-align:end;direction:ltr}.res .dimmed{opacity:.55}
-#cred{line-height:1.8}#cred a{color:var(--sand);text-underline-offset:3px;display:inline-block;padding:4px 0;unicode-bidi:isolate}
+#cred{line-height:1.8}#cred a,#cred+p a{color:var(--sand);text-underline-offset:3px;display:inline-block;padding:4px 0;unicode-bidi:isolate}
 #fine summary{min-height:48px;display:flex;align-items:center;gap:9px;cursor:pointer;touch-action:manipulation;list-style:none}#fine summary::-webkit-details-marker{display:none}#fine summary::before{content:"";width:9px;height:9px;border:solid var(--sand);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}#fine[open] summary::before{transform:rotate(-135deg) translate(-2px,-2px)}#gfxNow{margin-top:0}
 .row{display:grid;grid-template-columns:minmax(78px,max-content) minmax(0,1fr);align-items:center;gap:12px;min-height:44px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -359,6 +359,7 @@ body.preview #pv{display:flex}
   <label class="row"><span>الجو</span><input id="vAir" type="range" min="0" max="100"></label>
   <h3>المصادر</h3>
   <p class="note" id="cred"><span>موديل سيارة شهاب من تصميم</span> <a href="https://sketchfab.com/nesya100" target="_blank" rel="noopener" translate="no">Ipatov Kirill</a>: <a href="https://sketchfab.com/3d-models/alfa-romeo-stradale-1967-fbb6adc7a6e84c3db6969e1debcd364b" target="_blank" rel="noopener" translate="no">Alfa Romeo Stradale 1967</a>. <span>الرخصة</span> <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener" translate="no">CC BY-NC 4.0</a>. <span>عدّلته حتى يشتغل باللعبة.</span></p>
+  <p class="note"><span>موديل جنود العدو:</span> <a href="https://www.mixamo.com" target="_blank" rel="noopener" translate="no">Swat, Mixamo</a></p>
 </aside>
 <div id="flash" aria-hidden="true"></div>
 <div id="pv" role="dialog" aria-label="الصورة" inert><img id="pvImg" alt="صورة من اللعبة"><video id="pvVid" hidden controls playsinline loop muted></video><p id="pvNote" class="note" role="status"></p><div><button id="pvSave">حفظ</button><button id="pvX" aria-label="إغلاق">✕</button></div></div>
