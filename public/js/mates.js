@@ -1,5 +1,6 @@
 // The others in the desert: their machines, themselves on foot, the dust and ruts they leave, how they sound, and the name above them.
 import * as THREE from './three.module.min.js';
+import { say } from './lang.js';
 import { U } from './glsl.js';
 import { Man } from './man.js';
 import { applyHurt, CARS, ARMS } from './net.js';
@@ -10,7 +11,7 @@ export class Mates {
   join(m) { const used = new Set(this.list.map(q => q.col)); m.col = [0, 1, 2].find(i => !used.has(i)) ?? 0; m.cars = {}; m.ds = { acc: [0, 0, 0, 0], last: [null, null, null, null] }; m.ghost = true; m.slot = 4 + m.col * 4; this.list.push(m); const e = m.tag = document.createElement('div'); e.className = 'tag'; e.style.setProperty('--c', TONES[m.col][0]); e.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 11h-5v7h-4v-7H5z"/></svg><b></b><i></i>'; e.hidden = true; this.tags.append(e); }
   leave(m) {
     const i = this.list.indexOf(m); if (i < 0) return; this.list.splice(i, 1); m.dead = true; m.tag.remove(); m.voice?.stop(); m.voice = null; for (let k = 0; k < 4; k++) if (this.tracks.w[m.slot + k]) this.tracks.w[m.slot + k].on = false; if (m.man) { m.man.root.visible = false; (this.men ??= []).push(m.man); m.man = null; }
-    for (const id in m.cars) this.release(m.cars[id]); if (m.said) this.toast(`${m.said} طلع`, 2200);
+    for (const id in m.cars) this.release(m.cars[id]); if (m.said) this.toast(say('{0} طلع', m.said), 2200);
   }
   // the machine goes back to being an ordinary parked one, or into the store of spare bodies
   release(c) { c.mate = null; c.model.uni.uPas.value.set(0, 0, 0); c.hide = c.ghost = false; const t = c.tr; t.net = false; t.off = true; t.v = [0, 0, 0]; t.o = [0, 0, 0]; c.model.uni.uDrv.value = 0; c.model.uni.uLamp.value = -.54; c.model.uni.uBrake.value = 0; if (c.dmg.sound0) c.dmg.sound = c.dmg.sound0; if (!c.clone) { c.awake = 3; return; } c.dmg.reset(); c.hurt = ''; const i = this.fleet.list.indexOf(c); if (i >= 0) this.fleet.list.splice(i, 1); c.model.root.visible = false; (this.pool[c.id] ??= []).push(c); }
@@ -25,7 +26,7 @@ export class Mates {
   frame(dt, me) {
     for (const m of this.list) {
       if (m.s) { const p = m.s.p, d = Math.hypot(p[0] - me.p[0], p[2] - me.p[2]); m.close = m.s.mode === 1 && m.car !== me.ride ? cl((110 - d) / 50, 0, 1) : 0; } const s = m.s = this.net.at(m, dt); m.live = !!s; m.idle = s ? s.late > 3500 : false; if (!s) { m.car = null; m.foot = false; m.tag.hidden = true; if (m.man) m.man.root.visible = false; m.voice?.quiet(); continue; }
-      m.age = (m.age || 0) + dt; if (!m.said) { if (m.nick || this.net.names[m.by] || !m.by || m.age > 2) { m.said = this.net.name(m); this.toast(`${m.said} وياك بالبر`, 2600); } } else m.said = this.net.name(m); if (m.kNew) { m.kNew = false; this.kept(m); }
+      m.age = (m.age || 0) + dt; if (!m.said) { if (m.nick || this.net.names[m.by] || !m.by || m.age > 2) { m.said = this.net.name(m); this.toast(say('{0} وياك بالبر', m.said), 2600); } } else m.said = this.net.name(m); if (m.kNew) { m.kNew = false; this.kept(m); }
       if (s.cut && s.cut !== m.cut) { m.cut = s.cut; m.ghost = true; for (let k = 0; k < 4; k++) if (this.tracks.w[m.slot + k]) this.tracks.w[m.slot + k].on = false; m.ds.last.fill(null); }
       const c = this.take(m, s.car, s.own); if (c !== m.car) { if (m.car && m.car.mate === m) this.parked(m.car); m.car = c; m.ds.last.fill(null); for (let k = 0; k < 4; k++) if (this.tracks.w[m.slot + k]) this.tracks.w[m.slot + k].on = false; } if (c) this.drive(m, c, s, dt, me); this.steel?.hear(m, m.a); this.walk(m, s, dt); if (m.inSteel && m.man) m.man.root.visible = false; this.shots(m); if (m.news?.length) for (const e of m.news.splice(0)) { try { this.net.onEvent?.(m, e); } catch (x) { console.warn(x); } }
     }
@@ -71,7 +72,7 @@ export class Mates {
       const e = m.tag; let X = (x * .5 + .5) * W, Y = (.5 - z * .5) * H; { // the name slides aside from the dials and buttons, never under them
         const hw = (m.wd || 90) / 2 + 5, ht = 33, x0 = X = cl(X, hw + 4, W - hw - 4), y0 = Y = cl(Y, ht + 4, H - 4); const K = this.keep || [], hits = (x, y) => K.some(r => x + hw > r.left && x - hw < r.right && y > r.top - 4 && y - ht < r.bottom); if (hits(X, Y)) { let bd = 1e9, bx = X, by = Y; for (const r of K) for (const [x, y] of [[r.right + hw + 1, y0], [r.left - hw - 1, y0], [x0, r.bottom + ht + 1], [x0, r.top - 5]]) { const d = Math.hypot(x - x0, y - y0); if (d < bd && x > hw && x < W - hw && y > ht && y < H && !hits(x, y)) { bd = d; bx = x; by = y; } } X = bx; Y = by; }
         const jx = X - x0, jy = Y - y0; if (m.jx === undefined || e.hidden) { m.jx = jx; m.jy = jy; } m.jx += (jx - m.jx) * .22; m.jy += (jy - m.jy) * .22; X = x0 + m.jx; Y = y0 + m.jy; } e.hidden = false; e.style.transform = `translate(${X.toFixed(1)}px,${Y.toFixed(1)}px) translate(-50%,-100%)`; if (off !== m.off_) { m.off_ = off; e.classList.toggle('off', off); } if (off) { const a = Math.atan2(x * W, z * H); e.firstChild.style.transform = `rotate(${a.toFixed(2)}rad)`; }
-      const dim = !off && d > 25; if (dim !== m.dim) { m.dim = dim; e.classList.toggle('dim', dim); } m.tt = (m.tt ?? 0) - 1; if (m.tt < 0) { m.tt = 14; const n = this.net.name(m) + (m.idle ? ' · واگف' : ''), k = d < 9 && !off ? '' : d < 1000 ? `${Math.round(d)} م` : `${(d / 1000).toFixed(1)} كم`; if (n !== m.n_) { m.n_ = n; e.children[1].textContent = n; } if (k !== m.k_) { m.k_ = k; e.children[2].textContent = k; } }
+      const dim = !off && d > 25; if (dim !== m.dim) { m.dim = dim; e.classList.toggle('dim', dim); } m.tt = (m.tt ?? 0) - 1; if (m.tt < 0) { m.tt = 14; const n = this.net.name(m) + (m.idle ? say(' · واگف') : ''), k = d < 9 && !off ? '' : d < 1000 ? say('{0} م', Math.round(d)) : say('{0} كم', (d / 1000).toFixed(1)); if (n !== m.n_) { m.n_ = n; e.children[1].textContent = n; } if (k !== m.k_) { m.k_ = k; e.children[2].textContent = k; } }
     }
   }
   near(p) { let b = null, bd = 60; for (const m of this.list) if (m.car) { const d = Math.hypot(m.car.tr.p[0] - p[0], m.car.tr.p[2] - p[2]); if (d < bd) { bd = d; b = m; } } return b; }

@@ -1,6 +1,7 @@
 // Playing together. Each phone runs its own desert and tells the others, some twenty times a second, where its driver is and what the wheels are doing.
 // Nothing here is needed to play alone: with no room to join, every call simply does nothing.
 import { KINDS } from './weather.js';
+import { say } from './lang.js';
 export const CARS = ['hw', 'jml', 'skhr', 'asf', 'wal', 'hyb', 'aqrb'], ARMS = ['ak', 'sn', 'ps', 'rl', 'gr', 'c4', 'kn'], PARTS = ['hood', 'gate', 'fbump', 'rbump', 'mirL', 'mirR', 'snork', 'bar', 'dFL', 'dFR', 'dRL', 'dRR', 'wL', 'wR'], SKY = Object.keys(KINDS);
 const V = 2, cl = (x, a, b) => x < a ? a : x > b ? b : x, r = (x, k = 1) => Math.round(x * k) || 0;
 // where the metal is sampled to be described in a few letters: across, up, along
@@ -82,7 +83,7 @@ export class Net {
   leader() { let b = null; for (const m of this.P.values()) if (m.wx && (!b || m.wx.n > b.wx.n || m.wx.n === b.wx.n && m.up > b.up)) b = m; return b && (b.wx.n > this.clk || b.wx.n === this.clk && b.up > this.up + 1.5) ? b : null; }
   bump() { let n = this.clk; for (const m of this.P.values()) if (m.wx) n = Math.max(n, m.wx.n); this.clk = n + 1; this.slow = 9; this.acc = 9; }
   async who() { const u = this.user, ids = [...new Set([...this.lobby.values()].map(m => m.by).filter(Boolean))]; if (!u || !ids.length) return; try { const p = await u.profiles(ids); for (const i of ids) this.names[i] = tidy((p[i]?.name || '').split(/\s+/)[0]); this.onChange?.(); } catch {} }
-  name(m) { return m.nick || this.names[m.by] || 'صاحبك'; }
+  name(m) { return m.nick || this.names[m.by] || say('صاحبك'); }
 }
 export const tidy = s => String(s).replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff<>]/g, '').trim().slice(0, 14);
 const turn = (q, w, h) => { const [a, b, c, d] = q, x = w[0], y = w[1], z = w[2], o = [a + .5 * h * (x * d + y * c - z * b), b + .5 * h * (y * d + z * a - x * c), c + .5 * h * (z * d + x * b - y * a), d + .5 * h * (-x * a - y * b - z * c)], l = Math.hypot(...o); return o.map(v => v / l); };

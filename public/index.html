@@ -9,7 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#2a1d16">
 <link rel="icon" href="icon.svg">
-<meta name="dheeb-v" content="18">
+<meta name="dheeb-v" content="19">
 <meta name="claude:search" content="ذيب البر: لعبة ثلاثية الأبعاد بصحراء مفتوحة: سبع سيارات 4x4 بوزن ودبلات وحوادث واقعية، بنايات وكراجات مهجورة، نزول ومشي وركض، صيد الضب والطيور، جمال وغزلان وصقور، مطر وليل ونهار، وكاميرا سينمائية. 3D open-world desert game: seven off-road cars, crash damage, abandoned garages, on-foot hunting, wildlife, day and night, weather, cinematic camera, touch, keyboard or gamepad.">
 <style>
 /* Dusk desert palette taken from the scene: umber ground, bone paint, tailgate red */
@@ -36,6 +36,7 @@ h1{font:700 clamp(54px,15vw,104px)/1.05 Kufi,Changa,sans-serif;color:var(--bone)
 #title p{max-width:34ch;margin:8px 0 18px;color:#ecdccb}
 #enter{display:flex;gap:12px}
 #enter button,#lob button{pointer-events:auto;min-height:56px;padding:6px 30px;border-radius:6px;background:rgba(243,233,221,.16);color:#fff;font-size:21px}
+#pre{display:flex;gap:10px;margin-top:10px}#pre button{pointer-events:auto;min-height:44px;padding:4px 18px;border-radius:6px;background:rgba(24,15,10,.55);box-shadow:inset 0 0 0 1px rgba(243,233,221,.28);color:var(--bone);font-size:16px}body.setting #title{opacity:0;visibility:hidden}
 #title #on,#title #open{background:var(--red)}#title button:active{transform:translateY(2px)}#title button:disabled{opacity:.45}
 #lob{pointer-events:auto;width:min(430px,100%)}#lob>div{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}#lob button{min-height:52px;padding:4px clamp(14px,4.4vw,24px);font-size:18px}#lob .row{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:14px}
 #srvs{pointer-events:auto;width:min(430px,100%);max-height:176px;overflow-y:auto;touch-action:pan-y}#srvs:not(:empty){margin:10px 0 14px}
@@ -44,8 +45,10 @@ body.lobby #title p.t,body.lobby #title p.k{display:none}
 #load{width:min(320px,80vw);height:6px;border-radius:3px;background:rgba(243,233,221,.22);overflow:hidden;direction:ltr}
 #bar{height:100%;width:0;background:var(--bone);transition:width .25s}
 #msg{margin-top:12px}
-body:not(.ready) #enter,body:not(.ready) #srvs,body.ready #load,body.ready #msg:empty,body:not(.touch) .t,body.touch .k,body.bad #load{display:none}
-@media (orientation:landscape) and (max-height:520px){#title{padding-bottom:22px;background:linear-gradient(to left,rgba(24,15,10,.82) 0,rgba(24,15,10,.55) 34%,rgba(24,15,10,0) 62%)}h1{font-size:62px}#title p{margin:4px 0 12px}}
+body:not(.ready) #enter,body:not(.ready) #pre,body.lobby #pre,body:not(.ready) #srvs,body.ready #load,body.ready #msg:empty,body:not(.touch) .t,body.touch .k,body.bad #load{display:none}
+@media (orientation:landscape) and (max-height:520px){#title{padding-bottom:22px;background:linear-gradient(to left,rgba(24,15,10,.82) 0,rgba(24,15,10,.55) 34%,rgba(24,15,10,0) 62%)}html[dir=ltr] #title{background:linear-gradient(to right,rgba(24,15,10,.82) 0,rgba(24,15,10,.55) 34%,rgba(24,15,10,0) 62%)}h1{font-size:62px}#title p{margin:4px 0 12px}#pre{position:absolute;top:max(14px,env(safe-area-inset-top));left:var(--L);margin:0}html[dir=ltr] #pre{left:auto;right:var(--R)}}
+/* a low screen with a friend's server on it: the server comes before the introduction */
+@media (orientation:landscape) and (max-height:380px){#title:has(#srvs:not(:empty)) p.t,#title:has(#srvs:not(:empty)) p.k{display:none}}
 body.play #title{opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s}
 body.play #title *{pointer-events:none}
 </style>
@@ -55,6 +58,7 @@ body.play #title *{pointer-events:none}
   <p class="k">الأسهم للسياقة والمشي، E للنزول والصعود، الماوس للتصويب والرمي، 1 إلى 7 للأسلحة، R للتعبئة، Space للقفز، C للانحناء، Z للانبطاح، G للتفجير، V للمنظور.</p>
   <div id="srvs"></div>
   <div id="enter"><button id="on">أونلاين</button><button id="go">أوفلاين</button></div>
+  <div id="pre"><button id="opt">الإعدادات</button><button id="lngT" translate="no"></button></div>
   <div id="lob" hidden>
     <p id="lobS" role="status"></p>
     <label class="row"><span>اسمك</span><input id="nick2" type="text" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="الاسم اللي يبين فوگ سيارتك"></label>
@@ -77,6 +81,7 @@ body.play .hud{opacity:1;visibility:visible}
 #hotL.on{stroke:#ff9d2e;stroke-opacity:1}#hotL.max{stroke:#ff4a2e;stroke-opacity:1;animation:hot .7s infinite alternate}@keyframes hot{to{stroke-opacity:.25}}
 #nav{top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));width:100px;height:100px}
 #map{width:100%;height:100%;border-radius:9px;box-shadow:0 0 0 2px rgba(243,233,221,.85),0 4px 18px rgba(20,12,8,.5);background:#6b4a34;direction:ltr}
+#fps{position:absolute;left:5px;bottom:2px;font-size:13px;line-height:1.35;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000;font-variant-numeric:tabular-nums;direction:ltr;pointer-events:none}
 #tools{top:calc(max(12px,env(safe-area-inset-top)) + 112px);right:max(14px,env(safe-area-inset-right));display:grid;gap:7px;justify-items:center;width:100px}
 #tools button{position:relative;width:46px;height:46px;border-radius:50%;background:var(--glass);display:grid;place-items:center;touch-action:none}
 #tools button::after{content:"";position:absolute;inset:-5px -14px}
@@ -85,7 +90,9 @@ body.play .hud{opacity:1;visibility:visible}
 #tools svg{width:23px;height:23px;fill:none;stroke:var(--bone);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #mute .mt{display:none}#mute[aria-pressed=true] .mt{display:block}#mute[aria-pressed=true] .wv{display:none}
 #upd{position:fixed;z-index:30;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 58px);transform:translateX(-50%);min-height:36px;padding:2px 16px;border-radius:6px;background:var(--red);color:#fff;font-size:15px;white-space:nowrap;pointer-events:auto}
-#toast{left:50%;top:24%;transform:translateX(-50%);padding:6px 18px;border-radius:6px;background:rgba(36,24,17,.76);font-size:18px;white-space:nowrap}
+#toast{left:50%;top:24%;transform:translateX(-50%);padding:6px 18px;border-radius:6px;background:rgba(36,24,17,.76);font-size:18px;width:max-content;max-width:88vw;text-align:center;line-height:1.4}
+html[dir=ltr] #garL b{font-size:14.5px;letter-spacing:-.01em}html[dir=ltr] #garL span{font-size:12px}
+html[dir=ltr] #bag,html[dir=ltr] #pop,html[dir=ltr] .tag b,html[dir=ltr] .tag i{direction:ltr}
 @media (orientation:portrait){#toast{left:36%;top:calc(max(10px,env(safe-area-inset-top)) + 158px);width:max-content;max-width:62vw;white-space:normal;text-align:center;line-height:1.4}}
 body.play .hud#toast{opacity:0}body.play .hud#toast.on{opacity:1}
 #tags{inset:0;pointer-events:none;direction:ltr}
@@ -110,7 +117,7 @@ body.cine.play #dash,body.cine.play #nav,body.cine.play #tools{opacity:.42}
 <path d="M29.4 137.6L33.8 135.3M22.4 119.6L27.3 118.4M20.0 100.4L25.0 100.4M22.2 81.2L27.1 82.4M29.0 63.1L33.5 65.4M40.0 47.1L43.7 50.4M54.4 34.2L57.3 38.4M71.5 25.2L73.3 29.9M90.3 20.6L90.9 25.6M109.7 20.6L109.1 25.6M128.5 25.2L126.7 29.9M145.6 34.2L142.7 38.4M160.0 47.1L156.3 50.4M171.0 63.1L166.5 65.4M177.8 81.2L172.9 82.4M180.0 100.4L175.0 100.4M177.6 119.6L172.7 118.4M170.6 137.6L166.2 135.3" stroke="#f3e9dd" stroke-opacity=".45" stroke-width="1.300"/><path d="M25.4 128.8L33.8 125.6M20.5 90.7L29.5 91.8M34.0 54.8L41.4 59.8M62.7 29.2L66.9 37.2M100.0 20.0L100.0 29.0M137.3 29.2L133.1 37.2M166.0 54.8L158.6 59.8M179.5 90.7L170.5 91.8M174.6 128.8L166.2 125.6" stroke="#f3e9dd" stroke-opacity=".8" stroke-width="2"/><path d="M34.5 145.9L45.9 137.9M20.6 110.1L34.5 108.3M25.1 71.9L38.2 76.8M46.8 40.2L56.1 50.7M80.8 22.3L84.2 35.9M119.2 22.3L115.8 35.9M153.2 40.2L143.9 50.7M174.9 71.9L161.8 76.8M179.4 110.1L165.5 108.3M165.5 145.9L154.1 137.9" stroke="#fff" stroke-width="3.200"/><g fill="#f3e9dd" font-size="14.500" text-anchor="middle"><text x="56.6" y="135.4">0</text><text x="47.4" y="111.7">20</text><text x="50.4" y="86.4">40</text><text x="64.8" y="65.4">60</text><text x="87.3" y="53.5">80</text><text x="112.7" y="53.5">100</text><text x="135.2" y="65.4">120</text><text x="149.6" y="86.4">140</text><text x="152.6" y="111.7">160</text><text x="143.4" y="135.4">180</text></g>
 <path id="hotL" d="M133 158v-10a2.600 2.600 0 0 1 5.200 0v10a4.800 4.800 0 1 1-5.200 0zM142 148h4M142 153h4" fill="none" stroke="#f3e9dd" stroke-opacity="0" stroke-width="2.200" stroke-linecap="round"/>
 <g id="ndl"><path d="M97.200 104 99.200 24h1.600l2 80z" fill="url(#nd)"/><path d="M96.500 104h7l-1 17h-5z" fill="#c22a1d"/></g><circle cx="100" cy="100" r="9.500" fill="#241a15" stroke="#8d8278" stroke-width="1.800"/></svg><b id="spd">0</b><i>كم/س</i><span id="gr">D1</span></div>
-<div id="nav" class="hud"><canvas id="map" width="220" height="220" aria-label="الخريطة"></canvas></div>
+<div id="nav" class="hud"><canvas id="map" width="220" height="220" aria-label="الخريطة"></canvas><b id="fps" hidden></b></div>
 <div id="tools" class="hud">
   <button id="cam" aria-label="بدّل زاوية الكاميرا"><svg viewBox="0 0 24 24"><rect x="2.500" y="7" width="12.500" height="10" rx="2"/><path d="m15 11 6-3.500v9L15 13M6 4.200h6.500l-1.700-1.700M12.500 19.800H6l1.700 1.700"/></svg></button>
   <button id="shot" aria-label="صوّر الشاشة"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.600"/></svg></button>
@@ -233,8 +240,8 @@ body.setting .ft,body.preview .ft{display:none!important}
 #gar section{width:min(760px,100%);max-height:min(66vh,560px);display:flex;flex-direction:column;border-radius:16px 16px 0 0;background:rgba(30,20,14,.95);padding:14px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 #gar header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}#gar h2{font:700 25px/1.2 Kufi,Changa,sans-serif}#garX{width:44px;height:44px;border-radius:50%;background:rgba(243,233,221,.12);font-size:20px;line-height:1}
 #garL{display:grid;grid-template-columns:repeat(auto-fill,minmax(106px,1fr));gap:9px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;transition:opacity .2s}body.bring #garL{opacity:.4;pointer-events:none}
-#garL button{display:block;text-align:right;border-radius:10px;background:rgba(243,233,221,.08);overflow:hidden;padding:0 0 7px;box-shadow:inset 0 0 0 1px rgba(243,233,221,.10)}#garL button:active{box-shadow:inset 0 0 0 2px var(--gold)}#garL i{display:block;aspect-ratio:5/3;background:#8d6a4c url(a/cars.webp) calc(var(--n)*10%) 0/1100% 100%;margin-bottom:5px}#garL b,#garL span{display:block;padding:0 9px;line-height:1.35}#garL b{font-size:16px}#garL span{font-size:12.500px;color:#cdb9a4}#garL [data-g="1"] b{color:#d9c98a}#garL [data-g="2"] b{color:#ff8d70}
-#kit{position:fixed;display:none;left:var(--L);bottom:calc(var(--B) + 330px);flex-direction:column;gap:8px;touch-action:none}body.play.kit #kit{display:flex}body.kit #act{display:none!important}#kit button{display:flex;align-items:center;gap:10px;min-height:54px;padding:4px 13px;border-radius:11px;background:rgba(30,20,14,.90);box-shadow:inset 0 0 0 1px rgba(243,233,221,.22);text-align:right}#kit button:active{box-shadow:inset 0 0 0 2px var(--gold)}#kit button:disabled{opacity:.45}#kit svg{width:28px;height:28px;fill:none;stroke:var(--bone);stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}#kit span{flex:1;font-size:16px;line-height:1.25}#kit i{display:block;font-style:normal;font-size:12.500px;color:#cdb9a4}#kit b{font-size:19px;color:var(--gold);font-variant-numeric:tabular-nums}#kitX{position:absolute!important;top:-20px;left:-6px;min-height:0!important;width:34px;height:34px;padding:0!important;justify-content:center;border-radius:50%!important;font-size:14px}
+#garL button{display:block;text-align:start;border-radius:10px;background:rgba(243,233,221,.08);overflow:hidden;padding:0 0 7px;box-shadow:inset 0 0 0 1px rgba(243,233,221,.10)}#garL button:active{box-shadow:inset 0 0 0 2px var(--gold)}#garL i{display:block;aspect-ratio:5/3;background:#8d6a4c url(a/cars.webp) calc(var(--n)*10%) 0/1100% 100%;margin-bottom:5px}#garL b,#garL span{display:block;padding:0 9px;line-height:1.35}#garL b{font-size:16px}#garL span{font-size:12.500px;color:#cdb9a4}#garL [data-g="1"] b{color:#d9c98a}#garL [data-g="2"] b{color:#ff8d70}
+#kit{position:fixed;display:none;left:var(--L);bottom:calc(var(--B) + 330px);flex-direction:column;gap:8px;touch-action:none}body.play.kit #kit{display:flex}body.kit #act{display:none!important}#kit button{display:flex;align-items:center;gap:10px;min-height:54px;padding:4px 13px;border-radius:11px;background:rgba(30,20,14,.90);box-shadow:inset 0 0 0 1px rgba(243,233,221,.22);text-align:start}#kit button:active{box-shadow:inset 0 0 0 2px var(--gold)}#kit button:disabled{opacity:.45}#kit svg{width:28px;height:28px;fill:none;stroke:var(--bone);stroke-width:1.700;stroke-linecap:round;stroke-linejoin:round}#kit span{flex:1;font-size:16px;line-height:1.25}#kit i{display:block;font-style:normal;font-size:12.500px;color:#cdb9a4}#kit b{font-size:19px;color:var(--gold);font-variant-numeric:tabular-nums}#kitX{position:absolute!important;top:-20px;left:-6px;min-height:0!important;width:34px;height:34px;padding:0!important;justify-content:center;border-radius:50%!important;font-size:14px}
 @media (orientation:landscape){#kit{left:calc(var(--L) + 206px);bottom:calc(var(--B) + 84px);flex-direction:row}#gar section{max-height:88vh}#garL{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}}
 /* at the wheel of a machine of steel: the driving controls come back, and the trigger with them if it has a gun */
 body.steel .ft:not(#fire):not(#fire2):not(#cross):not(#pop),body.steel:not(.gunned) .ft:not(#pop){display:none!important}body.steel.foot #dash{display:block!important}body.touch.play.steel.foot #steer,body.touch.play.steel.foot #hand{display:block!important}body.touch.play.steel.foot #pedals{display:flex!important}body.touch.play.steel.foot.m-arrows #arrows{display:flex!important}body.touch.steel.foot.m-arrows #steer,body.touch.steel.foot:not(.m-arrows) #arrows{display:none!important}
@@ -277,7 +284,10 @@ body.setting .hud,body.setting .pad,body.preview .hud,body.preview .pad{opacity:
 #set h2{font:700 30px/1.2 Kufi,Changa,sans-serif}
 #setX,#pvX{width:44px;height:44px;border-radius:50%;background:rgba(243,233,221,.12);font-size:22px;line-height:1}
 #set h3{font-size:16px;font-weight:600;margin:20px 0 8px;color:var(--sand)}
-.row{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:12px;min-height:44px}
+#set h4{font-size:14px;font-weight:600;margin:14px 0 7px;color:#dcc8b4}
+.res{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;align-items:center;gap:12px}.res button{min-height:44px;padding:4px 14px;border-radius:8px;background:rgba(243,233,221,.10);font-size:15px}.res button[aria-pressed=true]{background:var(--bone);color:var(--umber)}.res b{font-variant-numeric:tabular-nums;text-align:end;direction:ltr}.res .dimmed{opacity:.55}
+#fine summary{min-height:48px;display:flex;align-items:center;gap:9px;cursor:pointer;touch-action:manipulation;list-style:none}#fine summary::-webkit-details-marker{display:none}#fine summary::before{content:"";width:9px;height:9px;border:solid var(--sand);border-width:0 2px 2px 0;transform:rotate(45deg) translate(-2px,-2px);transition:transform .2s}#fine[open] summary::before{transform:rotate(-135deg) translate(-2px,-2px)}#gfxNow{margin-top:0}
+.row{display:grid;grid-template-columns:minmax(78px,max-content) minmax(0,1fr);align-items:center;gap:12px;min-height:44px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{min-height:44px;padding:4px 14px;border-radius:8px;background:rgba(243,233,221,.10);font-size:15px}
 .chips button[aria-pressed=true]{background:var(--bone);color:var(--umber)}
@@ -310,6 +320,25 @@ body.preview #pv{display:flex}
 <aside id="set" role="dialog" aria-label="الإعدادات" inert>
   <header><h2>الإعدادات</h2><button id="setX" aria-label="سد الإعدادات">✕</button></header>
   <div class="two"><button id="photo">صوّر الشاشة</button><button id="rec">سجّل فيديو</button></div>
+  <h3>اللغة</h3><div id="lng" class="chips" translate="no"></div>
+  <h3>الگرافكس والفريمات</h3>
+  <p id="gfxNow" class="note"></p>
+  <h4>التفاصيل</h4><div id="gfx" class="chips"></div>
+  <h4>الدقة</h4>
+  <div class="res"><button id="resA" type="button" aria-pressed="true">تلقائي</button><input id="res" type="range" min="25" max="100" step="5" aria-label="الدقة"><b id="resV"></b></div>
+  <p class="note">دقة أقل تعطي فريمات أكثر، ودقة أعلى تعطي صورة أوضح.</p>
+  <h4>الفريمات</h4><div id="fpsC" class="chips"></div>
+  <label class="sw"><span>بين الفريمات بالشاشة</span><input id="fpsOn" type="checkbox"></label>
+  <label class="sw"><span>موشن بلور (تغويش السرعة)</span><input id="blur" type="checkbox"></label>
+  <details id="fine"><summary>تفاصيل أكثر</summary>
+    <h4>الظل</h4><div id="f_sh" class="chips"></div>
+    <h4>حواف ناعمة</h4><div id="f_aa" class="chips"></div>
+    <h4>العشب والحصى</h4><div id="f_pl" class="chips"></div>
+    <h4>الغيوم</h4><div id="f_sky" class="chips"></div>
+    <h4>الغبار</h4><div id="f_du" class="chips"></div>
+  </details>
+  <button id="gfxR" class="wide" type="button">رجّع كلشي تلقائي</button>
+  <p class="note">تلقائي يختار الأنسب لجهازك، ويتغير وحده إذا صار تقطيع.</p>
   <h3>اللعب وية صاحبك</h3>
   <div id="onL"></div><p id="onS" class="note" role="status"></p>
   <label class="row"><span>اسمك</span><input id="nick" type="text" maxlength="14" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="الاسم اللي يشوفه صاحبك"></label>
@@ -327,12 +356,11 @@ body.preview #pv{display:flex}
   <label class="row"><span>الكل</span><input id="vAll" type="range" min="0" max="100"></label>
   <label class="row"><span>السيارة</span><input id="vCar" type="range" min="0" max="100"></label>
   <label class="row"><span>الجو</span><input id="vAir" type="range" min="0" max="100"></label>
-  <h3>الرسومات</h3><div id="gfx" class="chips"></div><p class="note">تلقائي ينزّل الدقة وحده إذا صار تقطيع.</p>
-  <label class="sw"><span>موشن بلور (تغويش السرعة)</span><input id="blur" type="checkbox"></label>
 </aside>
 <div id="flash" aria-hidden="true"></div>
 <div id="pv" role="dialog" aria-label="الصورة" inert><img id="pvImg" alt="صورة من اللعبة"><video id="pvVid" hidden controls playsinline loop muted></video><p id="pvNote" class="note" role="status"></p><div><button id="pvSave">حفظ</button><button id="pvX" aria-label="إغلاق">✕</button></div></div>
 
+<script type="module" src="js/lang.js"></script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -8,6 +8,8 @@ export class Fresh {
   // the app was left for a moment: that is quiet enough, unless friends are here
   away() { if (this.new_ && !this.together()) this.take(); }
   take() { if (!this.new_ || this.gone) return; this.gone = true; store.set('dheeb_u', { v: this.new_, t: Date.now() }); if (this.playing()) store.set(KEY, { ...this.where(), t: Date.now() }); location.reload(); }
+  // the same place again after a reload that something else asked for
+  keep() { if (this.playing()) store.set(KEY, { ...this.where(), t: Date.now() }); }
   // where he was before the page was loaded again
   back() { const b = store.get(KEY); store.set(KEY, null); return b && Date.now() - b.t < 1200000 && num(b.x) && num(b.z) && num(b.a) ? b : null; }
 }

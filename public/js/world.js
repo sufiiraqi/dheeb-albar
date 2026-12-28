@@ -82,7 +82,7 @@ void main(){ vec2 g=position.xy; float sz=iN.z; vec2 w=iN.xy+g/${G}.*sz; float d
     fragmentShader: COMMON + CRATER + /* glsl */`
 uniform sampler2D tD,tAc,tAn,tBc,tBn,tCc,tCn,tTrk,tMid,tFar; uniform vec4 uTrk,uMid,uFar; varying vec3 vW; varying float vZ,vDf;
 mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
-uniform float uSalt; uniform vec4 uSal; uniform vec3 uSalD;
+uniform float uSalt,uGr; uniform vec4 uSal; uniform vec3 uSalD;
 float snd(vec2 p,vec2 wd,float dist){ vec2 d=p-uSal.xy; vec2 q=vec2(dot(d,wd),dot(d,vec2(-wd.y,wd.x)))+uSal.zw; q.y+=(textureLod(tNoise,q/960.,4.).r-.5)*9.+sin(q.x*.083+q.y*.061)*.55+sin(q.x*.21-q.y*.13+uSalD.z*.05)*.16;
   float a=texture(tNoise,vec2(q.x/74.,q.y/7.6)).g;
 #if TIER==2
@@ -90,7 +90,7 @@ float snd(vec2 p,vec2 wd,float dist){ vec2 d=p-uSal.xy; vec2 q=vec2(dot(d,wd),do
 #else
   float b=texture(tNoise,vec2((q.x-uSalD.z)/29.,q.y/2.5)).r; float v=smoothstep(.19,.45,a*b);
 #if TIER==0
-  float nr=1.-smoothstep(7.,17.,dist); if(nr>0.){ float g=texture(tNoise,vec2((q.x-uSalD.z*2.)/7.,q.y/.62)).b; v*=mix(1.,.30+1.55*g,nr); }
+  float nr=1.-smoothstep(7.,17.,dist/min(uGr,1.)); if(nr>0.){ float g=texture(tNoise,vec2((q.x-uSalD.z*2.)/7.,q.y/.62)).b; v*=mix(1.,.30+1.55*g,nr); }
 #endif
   return v;
 #endif
@@ -104,7 +104,7 @@ void main(){
   // ---- tracks pressed into the ground
   float tw=0.,th=0.,fresh=0.; vec2 tg=vec2(0.); float tsh=1.; vec2 pt=p;
 #if TIER==0
-  { vec2 e=abs(p-uTrk.xy); float ed=max(e.x,e.y)*2.*uTrk.z; float fade=(1.-smoothstep(.86,.97,ed))*(1.-smoothstep(16.,27.,dist))*smoothstep(.02,.10,V.y);
+  { vec2 e=abs(p-uTrk.xy); float ed=max(e.x,e.y)*2.*uTrk.z; float fade=(1.-smoothstep(.86,.97,ed))*(1.-smoothstep(16.,27.,dist/min(uGr,1.)))*smoothstep(.02,.10,V.y);
     if(fade>0.&&(distance(p,uFoc.xz)<15.||textureLod(tMid,p*uMid.z,3.).g>.001)){ vec2 pv=V.xz/max(V.y,.50); th=trkH(p); pt=p+pv*th*.8; th=trkH(pt); pt=p+pv*th*.8; vec4 t=textureLod(tTrk,pt*uTrk.z,0.); th=(t.r-.5)*.36; fresh=t.g*fade; tw=fade;
       float o=uTrk.w; tg=vec2(trkH(pt+vec2(o,0.))-trkH(pt-vec2(o,0.)),trkH(pt+vec2(0.,o))-trkH(pt-vec2(0.,o)))/(2.*o)*fade;
       if(abs(th)>.002||t.g>.01){ vec2 sd=normalize(uSun.xz); float tl=uSun.y/length(uSun.xz); float m=0.; for(int i=0;i<5;i++){float s=(float(i)+.75+rnd*.25)*.060;m=max(m,(trkH(pt+sd*s)-th)-s*tl);} tsh=1.-smoothstep(.0,.020,m)*fade*.92; }
@@ -127,7 +127,7 @@ void main(){
 #if TIER==0
   if(!pure)
   // the soil has depth: stones and clods stand up and slide over what lies behind them
-  { float pf=(1.-smoothstep(${PC ? '18.,38.' : '8.,17.'},dist))*smoothstep(.03,.14,V.y); if(pf>0.){ vec2 pv=V.xz/max(V.y,.30)*(.070/4.2)*pf; float hz=.62; for(int i=0;i<${PC ? 6 : 3};i++){ vec2 q=ua+pv*(hz-.45); hz=mix(hz,texture(tAn,q).b,.55); } vec2 o=pv*(hz-.45); ua+=o; pt+=o*4.2; } }
+  { float pf=(1.-smoothstep(${PC ? '18.,38.' : '8.,17.'},dist/uGr))*smoothstep(.03,.14,V.y); if(pf>0.){ vec2 pv=V.xz/max(V.y,.30)*(.070/4.2)*pf; float hz=.62; for(int i=0;i<${PC ? 6 : 3};i++){ vec2 q=ua+pv*(hz-.45); hz=mix(hz,texture(tAn,q).b,.55); } vec2 o=pv*(hz-.45); ua+=o; pt+=o*4.2; } }
 #endif
   vec2 ub=rot(1.1)*pt/6.1;
   vec2 uc=rot(.7)*p/17.; vec2 an2=texture(tAn,uc).rg-.5; float mic=1.;
@@ -140,7 +140,7 @@ void main(){
   nA=(an.rg-.5)*2.*1.55*(1.-far*.45)+transpose(rot(2.3))*(an3.rg-.5)*2.1*(1.-far*.4)+an2*1.7; hA=an.b*.8+an3.b*.2;
 #if defined(PCX)&&TIER==0
   // the grain of the crust itself, for eyes close to it
-  { float mg=1.-smoothstep(5.,16.,dist); if(mg>0.){ vec3 a4=texture(tAn,rot(.9)*pt/.86).rgb; nA+=transpose(rot(.9))*(a4.rg-.5)*1.9*mg; ac*=1.+(a4.b-.45)*.55*mg; hA+=(a4.b-.45)*.22*mg; } }
+  { float mg=1.-smoothstep(5.,16.,dist/uGr); if(mg>0.){ vec3 a4=texture(tAn,rot(.9)*pt/.86).rgb; nA+=transpose(rot(.9))*(a4.rg-.5)*1.9*mg; ac*=1.+(a4.b-.45)*.55*mg; hA+=(a4.b-.45)*.22*mg; } }
 #endif
 #endif
   }
@@ -156,7 +156,7 @@ void main(){
   }
 #if TIER==0
   // every pebble and crust edge throws its own small shadow when the sun is low
-  { float mf=pure?0.:(1.-smoothstep(${PC ? '24.,50.' : '11.,24.'},dist))*(1.-road*.25); if(mf>0.){ vec2 sl=normalize(uSun.xz); float tl=uSun.y/length(uSun.xz); float o=.0040+.0035*rnd,h0=an.b; float ma=max(texture(tAn,ua+sl*o).b-h0-tl*o*26.,max(texture(tAn,ua+sl*o*2.3).b-h0-tl*o*60.,texture(tAn,ua+sl*o*4.6).b-h0-tl*o*120.)); mic=1.-smoothstep(.01,.18,ma)*.55*mf*(1.-sm*.6); alb*=1.+(h0-.42)*.62*mf*(1.-sm*.7); } }
+  { float mf=pure?0.:(1.-smoothstep(${PC ? '24.,50.' : '11.,24.'},dist/uGr))*(1.-road*.25); if(mf>0.){ vec2 sl=normalize(uSun.xz); float tl=uSun.y/length(uSun.xz); float o=.0040+.0035*rnd,h0=an.b; float ma=max(texture(tAn,ua+sl*o).b-h0-tl*o*26.,max(texture(tAn,ua+sl*o*2.3).b-h0-tl*o*60.,texture(tAn,ua+sl*o*4.6).b-h0-tl*o*120.)); mic=1.-smoothstep(.01,.18,ma)*.55*mf*(1.-sm*.6); alb*=1.+(h0-.42)*.62*mf*(1.-sm*.7); } }
 #endif
   alb*=mix(vec3(.80,.77,.74),vec3(1.16,1.12,1.06),big.g*.55+mid.g*.45); alb=mix(alb,alb*vec3(.97,.86,.76),smoothstep(.45,.75,big.b)*.7);
   alb*=mix(vec3(.93,.93,.95),vec3(1.08,1.03,.94),sm);   // two countries: grey-brown stony land, golden sand
@@ -221,7 +221,7 @@ void main(){
       bx.min.set(x, -12, z); bx.max.set(x + s, 172, z + s); if (!fr.intersectsBox(bx)) return;
       const dx = Math.max(x - cx, 0, cx - x - s), dz = Math.max(z - cz, 0, cz - z - s), d = Math.hypot(dx, dz) * zm;
       if (l > 0 && d < (l < 4 ? R0 : 46) * 2 ** (l - 1)) { const h = s / 2; rec(x, z, h, l - 1); rec(x + h, z, h, l - 1); rec(x, z + h, h, l - 1); rec(x + h, z + h, h, l - 1); return; }
-      if (d > 5200) return; const dt = Math.hypot(Math.max(x - tx, 0, tx - x - s), Math.max(z - tz, 0, tz - z - s)), t = T[d < (PC ? 46 : 27) || dt < (PC ? 50 : 31) ? 0 : d < (PC ? 170 : 92) ? 1 : 2]; if (t.n >= MAX) return; const n = t.n++ * 3; t.arr[n] = x; t.arr[n + 1] = z; t.arr[n + 2] = s;
+      if (d > 5200) return; const dt = Math.hypot(Math.max(x - tx, 0, tx - x - s), Math.max(z - tz, 0, tz - z - s)), gr = U.uGr.value, t = T[d < (PC ? 46 : 27) * gr || dt < (PC ? 50 : 31) * gr ? 0 : d < (PC ? 170 : 92) * Math.min(1.2, .4 + .6 * gr) ? 1 : 2]; if (t.n >= MAX) return; const n = t.n++ * 3; t.arr[n] = x; t.arr[n + 1] = z; t.arr[n + 2] = s;
     };
     const top = L0 * 2 ** (LV - 1), i0 = Math.floor(cx / top), j0 = Math.floor(cz / top); for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) rec((i0 + i) * top, (j0 + j) * top, top, LV - 1);
     for (const t of T) { t.o.visible = t.n > 0 || !!mesh.userData.warm; t.q.instanceCount = t.n; t.ia.clearUpdateRanges(); t.ia.addUpdateRange(0, t.n * 3); t.ia.needsUpdate = true; }
@@ -236,8 +236,10 @@ export class Scatter {
     this.w = world; this.trk = tracks.uni; this.cells = new Map(); this.key = '';
     this.root = new THREE.Group();
     this.stones = [0, 1, 2].map(i => this.stoneMesh(i, tex)); this.stones.forEach(s => this.root.add(s)); this.free = [0, 1, 2].map(i => this.stoneMesh(i, tex, true));
-    this.bush = this.bushMesh(tex); this.root.add(this.bush); this.shade = this.shadeMesh(); this.root.add(this.shade); this.grass = this.grassMesh(); this.root.add(this.grass); this.gravel = this.gravelMesh(); this.root.add(this.gravel); for (const m of [...this.stones, this.bush, this.grass, this.shade]) { const u = m.userData; u.bA = new Float32Array(u.a.array.length); u.bB = new Float32Array(u.b.array.length); u.a.setUsage(THREE.DynamicDrawUsage); u.b.setUsage(THREE.DynamicDrawUsage); } this.nearCount = [0, 0, 0, 0, 0]; this.wideCount = [0, 0, 0, 0, 0];
+    this.bush = this.bushMesh(tex); this.root.add(this.bush); this.shade = this.shadeMesh(); this.root.add(this.shade); this.grass = this.grassMesh(); this.root.add(this.grass); this.gravel = this.gravelMesh(); this.root.add(this.gravel); for (const m of [...this.stones, this.bush, this.grass, this.shade]) { const u = m.userData; u.bA = new Float32Array(u.a.array.length); u.bB = new Float32Array(u.b.array.length); u.a.setUsage(THREE.DynamicDrawUsage); u.b.setUsage(THREE.DynamicDrawUsage); } this.nearCount = [0, 0, 0, 0, 0]; this.wideCount = [0, 0, 0, 0, 0]; this.detail(2);
   }
+  // how much grows and lies about: few, some, all of it
+  detail(k) { const g = this.gravel.geometry, d = this.det = (PC ? [[34, .30, 0], [56, .55, .5], [86, 1, 1]] : [[26, .45, 0], [38, .75, .5], [46, 1, 1]])[k]; U.uGd.value = d[0]; g.instanceCount = Math.round(g.attributes.iR.count * d[2]); this.again(); }
   // a stone that has been moved: gone from the picture at once, the rest is packed again a little later
   hide(s) { for (const m of this.stones) { const A = m.userData.a, a = A.array; for (let i = 0, n = m.geometry.instanceCount * 4; i < n; i += 4) if (a[i] === Math.fround(s[0]) && a[i + 2] === Math.fround(s[2])) { a[i + 3] = 0; A.clearUpdateRanges(); A.addUpdateRange(0, n); A.needsUpdate = true; } } this.again(); }
   again() { if (this.job) this.more = true; else this.ci = undefined; }
@@ -294,8 +296,8 @@ void main(){ vec3 t=texture(tB,vU).rgb; float fw=clamp(vZ*uZoom*${PC ? '.0055,0.
   grassMesh() {
     const P = [], B = [], I = [], n = 21; for (let k = 0; k < n; k++) { const o = P.length / 3, a = k * 2.39996 + hash(k, 3, 5) * .7, r = Math.pow(k / n, .8) * .27, l = [Math.cos(a) * r, Math.sin(a) * r, a + (hash(k, 1, 9) - .5) * 1.2, .55 + .45 * hash(k, 7, 2)]; for (const [x, y] of [[-1, 0], [1, 0], [-.8, .5], [.8, .5], [0, 1]]) { P.push(x, y, hash(k, 5, 4)); B.push(...l); } I.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('aBl', new THREE.Float32BufferAttribute(B, 4)); g.setIndex(I); const MAX = PC ? 9000 : 1700, a = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); g.setAttribute('iP', a); g.setAttribute('iQ', b); g.instanceCount = 0;
-    const body = `attribute vec4 aBl,iP,iQ; uniform sampler2D tTrk; uniform vec4 uTrk; uniform float uShW;
-vec3 blade(out float t,out float flat_){ t=position.y; float c=cos(iQ.x),s=sin(iQ.x); vec2 rt=mat2(c,s,-s,c)*aBl.xy; float an=aBl.z+iQ.x; vec2 dr=vec2(cos(an),sin(an)); vec2 pq=iP.xz+rt*iP.w; float fd=1.-smoothstep(${PC ? '70.,86.' : '37.,46.'},distance(uFoc.xz,iP.xz)); float h=iP.w*aBl.w*iQ.y*fd;
+    const body = `attribute vec4 aBl,iP,iQ; uniform sampler2D tTrk; uniform vec4 uTrk; uniform float uShW,uGd;
+vec3 blade(out float t,out float flat_){ t=position.y; float c=cos(iQ.x),s=sin(iQ.x); vec2 rt=mat2(c,s,-s,c)*aBl.xy; float an=aBl.z+iQ.x; vec2 dr=vec2(cos(an),sin(an)); vec2 pq=iP.xz+rt*iP.w; float fd=1.-smoothstep(uGd*.81,uGd,distance(uFoc.xz,iP.xz)); float h=iP.w*aBl.w*iQ.y*fd;
   float gu=textureLod(tNoise,(iP.xz-uWindOff)/120.,0.).r; float wl=length(uWindV); vec2 wd=uWindV/(wl+1e-3); float fl=sin(uTime*(3.2+position.z*2.2)+iQ.w*30.+aBl.z*3.+dot(iP.xz,wd)*.7); float ln=.16+.85*position.z*position.z; float bw=min(wl,9.)*(.030+.075*gu)*(1.+fl*.32);
   vec2 e=abs(pq-uTrk.xy); flat_=0.; if(max(e.x,e.y)*2.*uTrk.z<.94) flat_=smoothstep(.12,.45,textureLod(tTrk,pq*uTrk.z,0.).g); vec2 tq=pq-uTruck.xz; vec2 q=vec2(dot(tq,vec2(uTruckF.y,-uTruckF.x)),dot(tq,uTruckF)); float un=uTruck.w*(1.-smoothstep(.85,1.15,abs(q.x)))*(1.-smoothstep(2.3,2.9,abs(q.y))); float fz=max(flat_,un*.75);
   vec2 lean=dr*ln+wd*bw+uTruckF*fz*1.1; float ll=length(lean); float up=1./sqrt(1.+ll*ll*t*.9); vec3 w=vec3(pq.x,iP.y,pq.y); w.xz+=lean*t*t*h*up; w.y+=t*h*up*(1.-fz*.80); vec3 tv=normalize(vec3(lean.x*t*1.6,1.-fz*.7,lean.y*t*1.6)),vw=w-uCam; vec3 sd=normalize(cross(tv,vw)); float d=length(vw); w+=sd*position.x*max(max(.0042*(1.-t*.55),uShW*(1.-t*.6)),uShW>0.?0.:d*uPx*.62*(1.-t*.4))*fd; return w; }`;
@@ -348,7 +350,7 @@ void main(){ const float D=${PC ? '46.' : '27.'}; vec2 p=iR.xy*D+uGc.xy; vec2 c=
       if (!force && (J.i & 7) === 0 && performance.now() - t0 > 1.6) return; const [i, j, d] = order[J.i], c = this.cell(this.ci + i, this.cj + j);
       for (const s of c.s) { if (s.b || s[3] < .06 && d > 24) continue; if (s[3] < .13 && d > 52) continue; const k = s[8] && s[3] > d * .0058 ? 1 : s[8] ? 2 : 0, m = this.stones[k].userData, n = J.cnt[k]; if (n >= m.MAX) continue; const A = m.bA, B = m.bB, o = n * 4; A[o] = s[0]; A[o + 1] = s[1]; A[o + 2] = s[2]; A[o + 3] = s[3]; B[o] = s[4]; B[o + 1] = s[5]; B[o + 2] = s[6]; B[o + 3] = s[7]; J.cnt[k]++; if (d <= (PC ? 42 : 26)) J.near[k] = J.cnt[k]; if (d <= 78) J.wide[k] = J.cnt[k];
         if (s[3] > .28 && J.ns < sh.MAX) { const o = J.ns++ * 4; sh.bA[o] = s[0]; sh.bA[o + 1] = s[1]; sh.bA[o + 2] = s[2]; sh.bA[o + 3] = s[3] * .95; sh.bB[o] = s[3] * .9; } }
-      if (d < (PC ? 90 : 50)) for (const s of c.g) { if (J.ng >= gm.MAX) break; const o = J.ng++ * 4; gm.bA.set([s[0], s[1], s[2], s[3]], o); gm.bB.set([s[4], s[5], s[6], s[7]], o); if (d <= (PC ? 36 : 22)) J.gn = J.ng; if (d <= (PC ? 52 : 34)) J.gw = J.ng; }
+      if (d < this.det[0] + 4) for (let q = 0; q < c.g.length; q++) { const s = c.g[q]; if (J.ng >= gm.MAX) break; if ((q * .618 + .5) % 1 >= this.det[1]) continue; const o = J.ng++ * 4; gm.bA.set([s[0], s[1], s[2], s[3]], o); gm.bB.set([s[4], s[5], s[6], s[7]], o); if (d <= (PC ? 36 : 22)) J.gn = J.ng; if (d <= (PC ? 52 : 34)) J.gw = J.ng; }
       for (const s of c.b) { if (J.nb < bm.MAX) { const o = J.nb++ * 4, A = bm.bA, B = bm.bB; A[o] = s[0]; A[o + 1] = s[1]; A[o + 2] = s[2]; A[o + 3] = s[3]; B[o] = s[4]; B[o + 1] = s[5]; B[o + 2] = s[6]; B[o + 3] = s[7]; if (d <= (PC ? 42 : 26)) J.nn = J.nb; if (d <= 78) J.wb = J.nb; }
         if (J.ns < sh.MAX) { const o = J.ns++ * 4; sh.bA[o] = s[0]; sh.bA[o + 1] = s[1]; sh.bA[o + 2] = s[2]; sh.bA[o + 3] = s[3] * .8; sh.bB[o] = s[3] * s[5] * .85; } }
     }

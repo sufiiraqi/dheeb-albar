@@ -1,5 +1,6 @@
 // Getting out, walking about and getting back in: thumb controls, the camera over the shoulder, and the short trip between door and seat.
 import * as THREE from './three.module.min.js';
+import { say } from './lang.js';
 import { GUNS, ARSENAL } from './man.js';
 import { tap } from './controls.js';
 const $ = id => document.getElementById(id), cl = (x, a, b) => x < a ? a : x > b ? b : x, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a)), sm = t => t * t * (3 - 2 * t);
@@ -71,7 +72,7 @@ export class Foot {
     { const q = this.steel?.find(m.p); if (q && q.d < bd) b = { v: q.v, seat: 0, c: { name: q.name } }; }
     this.near = b;
   }
-  label(foot) { const a = $('act'), n = this.near, t = this.mount ? this.mount.bomb && Math.abs(this.mount.v.v) > 4.5 ? 'اقفز' : 'انزل' : foot ? this.trip || !n || this.man.dead ? '' : n.seat ? `اركب ويا ${n.who?.said || 'صاحبك'}` : 'اصعد ' + n.c.name : this.trip ? '' : 'انزل'; if (t !== this.lt) { this.lt = t; a.querySelector('span').textContent = t; a.classList.toggle('off', !t); } }
+  label(foot) { const a = $('act'), n = this.near, t = this.mount ? this.mount.bomb && Math.abs(this.mount.v.v) > 4.5 ? say('اقفز') : say('انزل') : foot ? this.trip || !n || this.man.dead ? '' : n.seat ? say('اركب ويا {0}', n.who?.said || say('صاحبك')) : say('اصعد {0}', say(n.c.name)) : this.trip ? '' : say('انزل'); if (t !== this.lt) { this.lt = t; a.querySelector('span').textContent = t; a.classList.toggle('off', !t); } }
   /* ---------- the view ---------- */
   camera(dt) {
     const m = this.man; if (this.mount && !m.dead) { this.near_(this.steel.view(dt)); this.fov = this.cam.fov; this.fish = 0; this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); if (this.sc) { this.sc = false; document.body.classList.remove('scope'); } this.dust.uni.uKeep.value = 0; m.hide = true; this.py = m.p[1] + 1.5; return; } if (m.dead) { // the view draws back from where he fell
